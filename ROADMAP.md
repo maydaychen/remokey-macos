@@ -4,7 +4,7 @@
 
 - 当前代码位于 v0.2.0 之后的开发状态，核心按键映射、ATVV 语音链路与 macOS GUI 已在上游实现。
 - 已安装并加载 BlackHole 2ch 0.7.1；遥键 RemoKey 到 BlackHole、网易叭哥说识别与文本回写已完成真实遥控器语音验收。
-- 已完成首轮可行性研究与实施报告及 ATVV 真实语音验收；仍需补齐全部蓝牙按键与目标控制场景的真机证据。
+- 已完成首轮可行性研究及 ATVV 真实语音验收；仍需补齐全部蓝牙按键与目标控制场景的真机证据。
 - 本 fork 已接入 Harness 手动验证入口；Git Hooks 尚未安装，硬件与系统权限行为仍需真机验收。
 - Apple 官方签名、公证与 Gatekeeper 验收脚本已接入；本机 Apple Development 开发签名可用。正式分发仍待 Account Holder 创建并安装团队 `<YOUR_TEAM_ID>` 的 Developer ID Application 证书，并在钥匙串保存 Notary 凭据。
 
@@ -17,6 +17,7 @@
 
 ## 最近完成
 
+- 2026-09-22 18:47 按用户要求删除独立 HTML 实施报告，并同步移除 `AGENTS.md` 与当前进度中已经失效的报告入口；源码、应用功能和 Git 远程不受影响。
 - 2026-09-22 16:43 将分发策略从 `RemoKey Dev` 自签名切换为 Apple 官方链路：开发包限定团队 Apple Development，正式包限定 Developer ID Application、Hardened Runtime 与安全时间戳；新增 App／DMG 公证、stapling 和 Gatekeeper 验收脚本，GitHub tag 工作流不再发布 ad-hoc Release，并同步中英文 README、发布操作卡、设计与测试文档。
 - 2026-09-22 14:51 App 正式更名为「遥键 RemoKey」：Bundle ID 改为 `com.remokey.controller`，分发产物改为 `RemoKey.app`，固定开发证书改为 `RemoKey Dev`；新增中英文 App 名本地化并迁移旧 Bundle ID 下的 UserDefaults 偏好，配置、统计和 Claude Hook 继续复用原兼容目录。
 - 2026-09-22 13:39 更新 README 致谢：移除同型号语音项目的参考实现表述，改为明确致谢本项目 fork 的上游 `godarrenw/mi_remote_control`。
@@ -36,10 +37,10 @@
 - 2026-09-21 21:58 将完整 Git 项目提升到 `xiaomi-control` 根目录并移除多余子目录；完成 Harness 项目规范、结构化验证配置、固定验证器、手动 push 入口和历史大文件 baseline。
 - 2026-09-21 21:46 将本地仓库的 `origin` 切换为 `maydaychen/mi_remote_control` fork，并保留原作者仓库为 `upstream`。
 - 2026-09-21 21:13 通过 Homebrew Cask 安装 BlackHole 2ch 0.7.1，驱动已写入系统 HAL 插件目录。
-- 2026-09-21 19:56 完成 `godarrenw/mi_remote_control` 源码、Release、相关 Issues 与上游 ATVV 参考项目调研，交付 `小米蓝牙遥控器控制Mac实施报告.html`。
 
 ## 最近验证
 
+- 2026-09-22 18:47 删除报告后核对仓库根目录不再存在 HTML 文件，并执行 Harness 配置校验与 task 门禁；结果见本次任务交付记录。
 - 2026-09-22 16:43 Apple 签名改造验证：脚本语法、GitHub Actions YAML 与 diff 检查通过；开发打包准确选中团队 `<YOUR_TEAM_ID>` 的 Apple Development 身份并生成 `-development` ZIP，CI ad-hoc 路径只生成 `-unsigned` ZIP／DMG 且 DMG 校验和有效；正式打包会拒绝缺失的 Developer ID，正式 DMG 会拒绝开发签名，公证脚本会拒绝缺失的钥匙串配置。Harness task 对 52 个维护文件执行规模检查、权威构建和完整自检并通过，保留 1 条既有 Swift 闭包捕获 warning。实际 Developer ID 签名、公证、stapling 与 Gatekeeper 验收因 Account Holder 证书尚未创建而未执行。
 - 2026-09-22 14:53 遥键 RemoKey 改名完成验证：Harness task 对 52 个维护文件执行规模检查、构建和完整自检并通过；隔离测试确认旧偏好合并时保留新值，实际首次启动读回 `remoteMic`、`automatic` 并写入迁移标记。无签名 `RemoKey.app`、`RemoKey-Test.app`、ZIP 与 DMG 均完成身份检查，Bundle ID 为 `com.remokey.controller`，中文资源名为「遥键」；DMG 校验和、挂载内容和 ad-hoc 签名有效。无引擎预览确认窗口标题「遥键设置」及语音页品牌文案，并更新 README 截图；中英文 README 静态审计通过。保留 1 条既有 Swift 闭包捕获 warning，正式 `RemoKey Dev` 证书打包和新身份下的蓝牙／输入监控／辅助功能授权仍待真机验收。
 - 2026-09-22 13:50 映射编辑修复执行 Harness task：51 个维护文件规模检查、构建与完整自检通过；新增回归覆盖继承／显式禁用、基础态显示与执行一致、保存失败回滚／重试／放弃、13 键识别门及关窗未松键隔离。历史大文件 baseline 未扩大，保留既有闭包捕获 warning；GUI 与蓝牙真机验收待完成。
