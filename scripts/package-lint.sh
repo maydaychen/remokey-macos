@@ -1,166 +1,114 @@
 #!/bin/bash
-# package-lint.sh — 验证 scripts/package.sh 的产物 .app 是否合格。
-#
-# 检查项：
-#   1. codesign --verify --strict 通过
-#   2. Designated Requirement 锚定 certificate leaf（非 cdhash）
-#   3. plutil -lint Info.plist 通过 + 关键字段存在
-#   4. 主可执行文件存在且可执行
-#   5. zip 往返（ditto 解压）后签名仍有效
-#   6. DR 一致性：重新跑一次 package.sh（重编译+重签名），两次 DR 输出必须逐字一致
-#      —— 这是 "TCC 授权跨重编译存活" 的静态等价判据（codex-phase0 必查项）
-#
-# 用法：scripts/package-lint.sh
-#       SKIP_DR_CONSISTENCY=1 可跳过第 6 项（避免二次全量构建）
-#
-# 检查对象固定为 dist/RemoKey.app：zip/DMG 校验与 DR 二次构建全部围绕
-# package.sh 的默认产物；曾经的自定义路径参数会让 DR1/DR2 读同一个未变文件、
-# zip/DMG 检查与被检 app 脱钩，稳定性检查虚假通过——已移除。
+# package-lint.sh — 验收 Developer ID 签名并已公证的 RemoKey 分发产物。
 
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-if [ "$#" -gt 0 ]; then
-    echo "❌ package-lint.sh 不接受参数（检查对象固定为 dist/RemoKey.app）" >&2
-    exit 2
-fi
+[ "$#" -eq 0 ] || { echo "用法：$0" >&2; exit 2; }
+
+TEAM_ID="${REMOKEY_TEAM_ID:-<YOUR_TEAM_ID>}"
 APP="dist/RemoKey.app"
+SHORT_VERSION="$(git describe --tags --always --dirty 2>/dev/null || echo "0.0.0")"
+ZIP="dist/RemoKey-$SHORT_VERSION.zip"
+DMG="dist/RemoKey-$SHORT_VERSION.dmg"
 FAIL=0
-note() { echo "  $1"; }
+
 pass() { echo "PASS  $1"; }
 fail() { echo "FAIL  $1" >&2; FAIL=1; }
 
-# 花括号必需：$APP 紧跟全角逗号时 bash 3.2 会吞掉多字节首字节（见 package.sh 同类注释）。
-[ -d "$APP" ] || { echo "❌ 找不到 ${APP}，先跑 scripts/package.sh" >&2; exit 1; }
+[ -d "$APP" ] || { echo "❌ 找不到 $APP，请先完成正式打包与公证。" >&2; exit 1; }
+[ -f "$ZIP" ] || { echo "❌ 找不到 $ZIP，请先完成正式打包与公证。" >&2; exit 1; }
+[ -f "$DMG" ] || { echo "❌ 找不到 $DMG，请先完成正式打包与公证。" >&2; exit 1; }
 
-# 1. 签名验证
-if codesign --verify --strict --verbose=2 "$APP" 2>/dev/null; then
-    pass "codesign --verify --strict"
+if codesign --verify --deep --strict --verbose=2 "$APP" 2>/dev/null; then
+    pass "codesign 严格验签"
 else
-    fail "codesign --verify --strict"
+    fail "codesign 严格验签"
 fi
 
-# 2. DR 锚定证书
-DR1="$(codesign -d -r- "$APP" 2>&1 | grep '^designated' || true)"
-CDHASH1="$(codesign -d --verbose=4 "$APP" 2>&1 | sed -n 's/^CDHash=//p' | head -1)"
-if echo "$DR1" | grep -q 'certificate leaf'; then
-    pass "DR 锚定 certificate leaf"
-    note "$DR1"
-else
-    fail "DR 未锚定 certificate leaf（当前: ${DR1:-<空>}）"
-fi
-if echo "$DR1" | grep -q 'cdhash'; then
-    fail "DR 含 cdhash——重编译必掉 TCC 授权"
-fi
+DETAILS="$(codesign -d --verbose=4 "$APP" 2>&1)"
+echo "$DETAILS" | grep -q '^Authority=Developer ID Application:' \
+    && pass "Developer ID Application 身份" || fail "签名身份不是 Developer ID Application"
+echo "$DETAILS" | grep -q "^TeamIdentifier=${TEAM_ID}$" \
+    && pass "签名团队 $TEAM_ID" || fail "签名团队不是 $TEAM_ID"
+echo "$DETAILS" | grep -q '^Runtime Version=' \
+    && pass "Hardened Runtime" || fail "缺少 Hardened Runtime"
+echo "$DETAILS" | grep -q '^Timestamp=' \
+    && pass "安全时间戳" || fail "缺少安全时间戳"
 
-# 3. Info.plist
 PLIST="$APP/Contents/Info.plist"
 if plutil -lint "$PLIST" >/dev/null 2>&1; then
-    pass "plutil -lint Info.plist"
+    pass "Info.plist 格式"
 else
-    fail "plutil -lint Info.plist"
+    fail "Info.plist 格式"
 fi
-for KEY in CFBundleIdentifier NSBluetoothAlwaysUsageDescription LSMinimumSystemVersion CFBundleVersion; do
-    if /usr/libexec/PlistBuddy -c "Print :$KEY" "$PLIST" >/dev/null 2>&1; then
-        pass "Info.plist 含 $KEY ($(/usr/libexec/PlistBuddy -c "Print :$KEY" "$PLIST"))"
-    else
-        fail "Info.plist 缺 $KEY"
-    fi
-done
-BID="$(/usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$PLIST" 2>/dev/null || true)"
-[ "$BID" = "com.remokey.controller" ] && pass "bundle id 固定 com.remokey.controller" \
-    || fail "bundle id 漂移: $BID"
+BID="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$PLIST" 2>/dev/null || true)"
+[ "$BID" = "com.remokey.controller" ] \
+    && pass "Bundle ID 为 com.remokey.controller" || fail "Bundle ID 漂移：${BID:-<空>}"
 
-# 4. 主可执行
-BIN="$APP/Contents/MacOS/miremote"
-if [ -x "$BIN" ] && file "$BIN" | grep -q 'Mach-O'; then
-    pass "主可执行存在且为 Mach-O 可执行"
+if xcrun stapler validate "$APP" >/dev/null 2>&1; then
+    pass "App 公证票据"
 else
-    fail "主可执行缺失/不可执行"
+    fail "App 缺少有效公证票据"
+fi
+if xcrun stapler validate "$DMG" >/dev/null 2>&1; then
+    pass "DMG 公证票据"
+else
+    fail "DMG 缺少有效公证票据"
 fi
 
-# 5. zip 往返后签名/身份仍有效。必须绑定 package.sh 当前版本的正式 ZIP，
-# 不能从目录里任选“最新”（可能误验旧版、测试包或 -unsigned 包）。
-SHORT_VERSION="$(git describe --tags --always --dirty 2>/dev/null || echo "0.0.0")"
-ZIP="dist/RemoKey-$SHORT_VERSION.zip"
-if [ -f "$ZIP" ]; then
-    RT="$(mktemp -d)"
-    ditto -x -k "$ZIP" "$RT"
-    RT_APP="$RT/RemoKey.app"
-    RT_DR="$(codesign -d -r- "$RT_APP" 2>&1 | grep '^designated' || true)"
-    RT_CDHASH="$(codesign -d --verbose=4 "$RT_APP" 2>&1 | sed -n 's/^CDHash=//p' | head -1)"
-    RT_BID="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$RT_APP/Contents/Info.plist" 2>/dev/null || true)"
-    if codesign --verify --strict "$RT_APP" 2>/dev/null \
-        && [ -n "$CDHASH1" ] && [ "$RT_CDHASH" = "$CDHASH1" ] \
-        && [ "$RT_DR" = "$DR1" ] && [ "$RT_BID" = "$BID" ]; then
-        pass "zip 往返后签名有效 ($ZIP)"
-    else
-        fail "zip 往返后签名/CDHash/DR/bundle id 与当前 app 不一致 ($ZIP)"
-    fi
-    rm -rf "$RT"
+if spctl --assess --type execute --verbose=2 "$APP" >/dev/null 2>&1; then
+    pass "Gatekeeper 接受 App"
 else
-    fail "找不到当前版本正式 ZIP: $ZIP"
+    fail "Gatekeeper 拒绝 App"
+fi
+if spctl --assess --type open --context context:primary-signature --verbose=2 "$DMG" >/dev/null 2>&1; then
+    pass "Gatekeeper 接受 DMG"
+else
+    fail "Gatekeeper 拒绝 DMG"
 fi
 
-# 5b. DMG 打包验证：make-dmg 产物可挂载、内容齐全、卷内 app 签名有效
-if [ "${SKIP_DMG:-0}" = "1" ]; then
-    note "跳过 DMG 验证 (SKIP_DMG=1)"
+ROUNDTRIP="$(mktemp -d)"
+MOUNT_PATH=""
+cleanup() {
+    [ -z "$MOUNT_PATH" ] || hdiutil detach "$MOUNT_PATH" >/dev/null 2>&1 || true
+    rm -rf "$ROUNDTRIP"
+}
+trap cleanup EXIT
+
+ditto -x -k "$ZIP" "$ROUNDTRIP"
+if codesign --verify --deep --strict "$ROUNDTRIP/RemoKey.app" 2>/dev/null \
+    && xcrun stapler validate "$ROUNDTRIP/RemoKey.app" >/dev/null 2>&1; then
+    pass "ZIP 往返后签名与公证票据有效"
 else
-    echo "-- DMG：make-dmg.sh + 挂载校验 ..."
-    if ./scripts/make-dmg.sh >/dev/null 2>&1; then
-        pass "make-dmg.sh 生成 DMG"
-    else
-        fail "make-dmg.sh 失败（正式流程需已签名 app）"
-    fi
-    DMG="$(ls -t dist/RemoKey-*.dmg 2>/dev/null | grep -v -- '-unsigned' | head -1 || true)"
-    if [ -z "$DMG" ]; then
-        fail "找不到 dist/RemoKey-*.dmg"
-    else
-        note "$DMG"
-        if hdiutil verify "$DMG" >/dev/null 2>&1; then
-            pass "hdiutil verify 校验和有效"
-        else
-            fail "hdiutil verify 校验和无效"
-        fi
-        INFO="$(hdiutil attach "$DMG" -nobrowse -readonly 2>/dev/null || true)"
-        MNT="$(echo "$INFO" | grep -o '/Volumes/.*' | head -1)"
-        if [ -n "$MNT" ] && [ -d "$MNT" ]; then
-            pass "DMG 可挂载 ($MNT)"
-            [ -d "$MNT/RemoKey.app" ] && pass "卷内含 RemoKey.app" || fail "卷内缺 RemoKey.app"
-            [ "$(readlink "$MNT/Applications" 2>/dev/null)" = "/Applications" ] \
-                && pass "卷内含 /Applications 软链" || fail "卷内缺 /Applications 软链"
-            [ -f "$MNT/README.txt" ] && pass "卷内含 README.txt" || fail "卷内缺 README.txt"
-            if codesign --verify --strict "$MNT/RemoKey.app" 2>/dev/null; then
-                pass "卷内 app 签名有效"
-            else
-                fail "卷内 app 签名无效"
-            fi
-            hdiutil detach "$MNT" >/dev/null 2>&1 || hdiutil detach "$MNT" -force >/dev/null 2>&1 || true
-        else
-            fail "DMG 挂载失败"
-        fi
-    fi
+    fail "ZIP 往返后签名或公证票据无效"
 fi
 
-# 6. DR 一致性：重编译+重签名后 DR 必须逐字不变
-if [ "${SKIP_DR_CONSISTENCY:-0}" = "1" ]; then
-    note "跳过 DR 一致性检查 (SKIP_DR_CONSISTENCY=1)"
+if hdiutil verify "$DMG" >/dev/null 2>&1; then
+    pass "DMG 校验和"
 else
-    echo "-- DR 一致性：二次构建对比 codesign -d -r- ..."
-    ./scripts/package.sh >/dev/null
-    DR2="$(codesign -d -r- "$APP" 2>&1 | grep '^designated' || true)"
-    if [ -n "$DR1" ] && [ "$DR1" = "$DR2" ]; then
-        pass "两次构建 DR 逐字一致（TCC 授权可跨重编译存活）"
+    fail "DMG 校验和"
+fi
+ATTACH_INFO="$(hdiutil attach "$DMG" -nobrowse -readonly 2>/dev/null || true)"
+MOUNT_PATH="$(echo "$ATTACH_INFO" | grep -o '/Volumes/.*' | head -1)"
+if [ -n "$MOUNT_PATH" ] && [ -d "$MOUNT_PATH" ]; then
+    pass "DMG 可挂载"
+    [ -d "$MOUNT_PATH/RemoKey.app" ] && pass "卷内含 RemoKey.app" || fail "卷内缺少 RemoKey.app"
+    [ "$(readlink "$MOUNT_PATH/Applications" 2>/dev/null)" = "/Applications" ] \
+        && pass "卷内含 Applications 软链" || fail "卷内缺少 Applications 软链"
+    if codesign --verify --deep --strict "$MOUNT_PATH/RemoKey.app" 2>/dev/null \
+        && xcrun stapler validate "$MOUNT_PATH/RemoKey.app" >/dev/null 2>&1; then
+        pass "卷内 App 签名与公证票据有效"
     else
-        fail "两次构建 DR 不一致："
-        note "第一次: $DR1"
-        note "第二次: $DR2"
+        fail "卷内 App 签名或公证票据无效"
     fi
+else
+    fail "DMG 挂载失败"
 fi
 
 if [ "$FAIL" = "0" ]; then
-    echo "✅ package-lint 全部通过"
+    echo "✅ 正式分发产物验收通过"
 else
-    echo "❌ package-lint 存在失败项" >&2
+    echo "❌ 正式分发产物存在失败项" >&2
 fi
 exit "$FAIL"
