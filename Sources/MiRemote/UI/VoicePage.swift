@@ -37,11 +37,11 @@ struct VoicePage: View {
                     modeRow(.remoteMic, title: "遥控器麦克风（主打）",
                             subtitle: "按住语音键说话，音频经蓝牙传回并解码为 16kHz PCM")
                     RowDivider()
-                    modeRow(.macMic, title: "Mac 内置麦克风",
-                            subtitle: "按键触发所选语音工具，用 Mac 麦克风收音")
+                    modeRow(.macMic, title: "Mac 麦克风",
+                            subtitle: "按键触发所选语音工具，由该工具选择麦克风，无需 BlackHole")
                     RowDivider()
                     modeRow(.off, title: "关闭",
-                            subtitle: "语音键可另行映射为普通按键")
+                            subtitle: "不转发遥控器音频，也不触发语音工具")
                 }
 
                 SettingsGroup(title: "音频路由与测试") {
@@ -113,7 +113,7 @@ struct VoicePage: View {
                                 .foregroundStyle(.secondary)
                                 .frame(width: 52, alignment: .trailing)
                         }
-                        Text("增益改动在下次语音会话生效")
+                        Text("输入模式与增益改动在下次语音会话生效")
                             .font(.footnote).foregroundStyle(.secondary)
                     }
                     .padding(Spacing.cardPadding)
@@ -127,6 +127,13 @@ struct VoicePage: View {
             }
         }
         .onDisappear { checkTimer?.invalidate(); checkTimer = nil }
+        .onChange(of: model.voiceActive) { _, active in
+            if active { hadAudioFrames = false }
+        }
+        .onChange(of: model.connected) { _, connected in
+            if !connected { hadAudioFrames = false }
+        }
+        .onChange(of: model.voiceMode) { _, _ in hadAudioFrames = false }
         .onChange(of: model.levelBars) { _, bars in
             // 语音会话期间收到非零电平 = 音频帧真的到了
             if model.voiceActive, (bars.last ?? 0) > 0.02 { hadAudioFrames = true }
@@ -144,28 +151,40 @@ struct VoicePage: View {
 
     private var linkSelfCheckGroup: some View {
         SettingsGroup(title: "链路自检") {
+            if model.voiceMode == .off {
+                Label("语音已关闭，链路检测暂停", systemImage: "mic.slash")
+                    .font(.callout).foregroundStyle(.secondary).padding(Spacing.cardPadding)
+            } else {
+                activeLinkChecks
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var activeLinkChecks: some View {
+        if model.voiceMode == .remoteMic {
             checkRow(light: blackHoleInstalled ? .ok : .bad,
                      title: "BlackHole 已安装",
                      fix: "没装：在下方「BlackHole 虚拟声卡」点“去下载”，装完回到首启向导第 2 步重启音频服务。")
             RowDivider()
-            checkRow(light: remoteSeen ? .ok : .bad,
-                     title: "遥控器已连接",
-                     fix: "没连上：检查电量并靠近 Mac；仍不行就长按 主页+返回 3 秒重新配对。")
-            RowDivider()
-            checkRow(light: hadAudioFrames ? .ok : (model.voiceActive ? .bad : .pending),
-                     title: "按语音键有音频帧",
+            checkRow(light: hadAudioFrames ? .ok : .pending,
+                     title: "最近一次遥控语音检测到声音",
                      fix: "现在按住遥控器语音键说一句话——下方电平表跳动即通过；不跳请确认输入模式选了「遥控器麦克风」。",
                      pendingText: "待检测（按住语音键说话）")
             RowDivider()
-            if usesStandaloneVoiceApp {
-                checkRow(light: .ok,
-                         title: "独立语音 App 模式（不切换输入法）",
-                         fix: "")
-            } else {
-                checkRow(light: imeIsDoubao ? .ok : .bad,
-                         title: "当前输入法是豆包",
-                         fix: "点菜单栏输入法图标切到豆包输入法；没装豆包则先安装并在系统设置里启用它。")
-            }
+        }
+        checkRow(light: remoteSeen ? .ok : .bad,
+                 title: "遥控器已连接",
+                 fix: "没连上：检查电量并靠近 Mac；仍不行就长按 主页+返回 3 秒重新配对。")
+        RowDivider()
+        if usesStandaloneVoiceApp {
+            checkRow(light: .ok,
+                     title: "独立语音 App 模式（不切换输入法）",
+                     fix: "")
+        } else {
+            checkRow(light: imeIsDoubao ? .ok : .bad,
+                     title: "当前输入法是豆包",
+                     fix: "点菜单栏输入法图标切到豆包输入法；没装豆包则先安装并在系统设置里启用它。")
         }
     }
 

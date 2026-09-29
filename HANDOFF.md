@@ -77,7 +77,9 @@ MappingEngine 支持 tap/hold/double/层/手势状态机（selfCheck 全过）�
 
 ```
 Sources/MiRemote/
-├── App/main.swift          # CLI 入口 + 全部接线（语音 VoiceBridgeApp + 按键 KeyMapperApp）
+├── App/main.swift          # CLI 参数解析与 GUI／服务入口
+├── App/AppServices.swift   # 配置、按键接线与服务生命周期
+├── App/VoiceBridgeApp.swift # 语音模式、会话锁存与音频转发
 ├── App/Contracts.swift     # 模块间契约（RemoteKey usage 实测表在这里）
 ├── App/SelfTest.swift      # --self-test 全部测试
 ├── Bluetooth/ATVVBridge.swift    # ATVV 状态机（经 Fable 审查 + 修复 C1-C7）

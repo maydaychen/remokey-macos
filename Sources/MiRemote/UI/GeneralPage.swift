@@ -6,8 +6,6 @@ struct GeneralPage: View {
     var onShowOnboarding: () -> Void
     var onShowHealthCheck: () -> Void
 
-    @State private var loginItemOn = false
-
     var body: some View {
         SettingsPageLayout {
             PageHeader(title: "通用",
@@ -15,13 +13,12 @@ struct GeneralPage: View {
         } content: {
             VStack(alignment: .leading, spacing: Spacing.section) {
                 SettingsGroup(title: "启动与显示") {
-                    SettingsRow(icon: "power.circle", title: "登录时启动", subtitle: nil) {
-                        Toggle("", isOn: $loginItemOn)
+                    SettingsRow(icon: "power.circle", title: "登录时启动", subtitle: model.loginItemMessage) {
+                        Toggle("登录时启动", isOn: Binding(
+                            get: { model.loginItemEnabled },
+                            set: { model.setLoginItemEnabled($0) }))
                             .toggleStyle(.switch)
                             .labelsHidden()
-                            .onChange(of: loginItemOn) { _, new in
-                                _ = model.loginItems.setEnabled(new)
-                            }
                     }
                     RowDivider()
                     SettingsRow(icon: "menubar.rectangle", title: "显示菜单栏图标",
@@ -46,11 +43,6 @@ struct GeneralPage: View {
                     SettingsRow(icon: "rectangle.bottomthird.inset.filled", title: "按键提示条",
                                 subtitle: "模式或浮层激活时，屏幕底部实时显示每个键的当前作用") {
                         Toggle("", isOn: $model.showHintBar).toggleStyle(.switch).labelsHidden()
-                    }
-                    RowDivider()
-                    SettingsRow(icon: "lock.shield", title: "独占按键（Seize）",
-                                subtitle: "失败时自动降级为监听 + 事件抑制") {
-                        Toggle("", isOn: $model.seizeDevice).toggleStyle(.switch).labelsHidden()
                     }
                     RowDivider()
                     SettingsRow(icon: "questionmark.circle", title: "退出确认",
@@ -115,7 +107,7 @@ struct GeneralPage: View {
 
                 SettingsGroup(title: "关于") {
                     SettingsRow(icon: "info.circle", title: "版本", subtitle: nil) {
-                        Text("1.0.0 (M5)").font(.caption).foregroundStyle(.secondary)
+                        Text(AppIdentity.versionDescription).font(.caption).foregroundStyle(.secondary)
                     }
                     RowDivider()
                     SettingsRow(icon: "sparkles", title: "重新运行首次启动引导", subtitle: nil) {
@@ -157,6 +149,9 @@ struct GeneralPage: View {
                 }
             }
         }
-        .onAppear { loginItemOn = model.loginItems.isEnabled }
+        .onAppear { model.refreshLoginItem() }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            model.refreshLoginItem()
+        }
     }
 }

@@ -61,6 +61,7 @@ struct MappingPage: View {
     @EnvironmentObject var model: AppModel
     @State private var showKeyLearn = false
     @State private var showSaved = false
+    @State private var saveFeedback: Task<Void, Never>?
 
     var body: some View {
         SettingsPageLayout {
@@ -89,11 +90,15 @@ struct MappingPage: View {
         }
         .sheet(isPresented: $showKeyLearn) { KeyLearnSheet() }
         .onChange(of: model.savedTick) {
+            saveFeedback?.cancel()
             withAnimation(Motion.quickFade) { showSaved = true }
-            DispatchQueue.main.asyncAfter(deadline: .now() + 1) {
+            saveFeedback = Task { @MainActor in
+                do { try await Task.sleep(for: .seconds(1)) } catch { return }
+                guard !Task.isCancelled else { return }
                 withAnimation(Motion.toastFade) { showSaved = false }
             }
         }
+        .onDisappear { saveFeedback?.cancel(); showSaved = false }
     }
 
     private var header: some View {

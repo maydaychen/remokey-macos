@@ -7,14 +7,15 @@ import Combine
 
 protocol LoginItemManaging {
     var isEnabled: Bool { get }
-    /// 返回是否设置成功。
-    @discardableResult func setEnabled(_ on: Bool) -> Bool
+    var statusDescription: String { get }
+    @discardableResult func setEnabled(_ on: Bool) -> (message: String, code: Int32)
 }
 
 struct SystemLoginItemManager: LoginItemManaging {
     var isEnabled: Bool { LoginItem.isEnabled }
-    @discardableResult func setEnabled(_ on: Bool) -> Bool {
-        LoginItem.run(on ? .on : .off).code == 0
+    var statusDescription: String { LoginItem.statusDescription() }
+    @discardableResult func setEnabled(_ on: Bool) -> (message: String, code: Int32) {
+        LoginItem.run(on ? .on : .off)
     }
 }
 
@@ -30,11 +31,11 @@ enum TestToneStatus: Equatable {
 
 enum VoiceModePolicy {
     static func resolve(mode: VoiceMode,
-                        routing: VoiceInputRoutingMode) -> (switchInput: Bool, triggerTool: Bool) {
+                        routing: VoiceInputRoutingMode) -> (forwardAudio: Bool, switchInput: Bool, triggerTool: Bool) {
         switch mode {
-        case .remoteMic: return (routing == .automatic, true)
-        case .macMic: return (false, true)
-        case .off: return (false, false)
+        case .remoteMic: return (true, routing == .automatic, true)
+        case .macMic: return (false, false, true)
+        case .off: return (false, false, false)
         }
     }
 
@@ -43,7 +44,8 @@ enum VoiceModePolicy {
         let manual = resolve(mode: .remoteMic, routing: .manual)
         let mac = resolve(mode: .macMic, routing: .automatic)
         let off = resolve(mode: .off, routing: .automatic)
-        return auto.switchInput && auto.triggerTool
+        return auto.forwardAudio && manual.forwardAudio && !mac.forwardAudio && !off.forwardAudio
+            && auto.switchInput && auto.triggerTool
             && !manual.switchInput && manual.triggerTool
             && !mac.switchInput && mac.triggerTool
             && !off.switchInput && !off.triggerTool
@@ -57,7 +59,6 @@ enum Prefs {
     static let usageStatisticsEnabled = "com.miremote.pref.usageStatisticsEnabled"
     static let showStatusItem = "com.miremote.pref.showStatusItem"
     static let feedbackSound  = "com.miremote.pref.feedbackSound"
-    static let seizeDevice    = "com.miremote.pref.seizeDevice"
     static let exitConfirm    = "com.miremote.pref.exitConfirm"
     static let showHintBar    = "com.miremote.pref.showHintBar"
     static let statusItemCompact = "com.miremote.pref.statusItemCompact"
@@ -76,7 +77,6 @@ enum Prefs {
             usageStatisticsEnabled: true,
             showStatusItem: true,
             feedbackSound: false,
-            seizeDevice: true,
             exitConfirm: true,
             showHintBar: true,
             statusItemCompact: false,
@@ -280,6 +280,9 @@ final class AppModel: ObservableObject {
     /// inline「已保存」微提示（自增触发）
     @Published var savedTick = 0
     @Published var configSaveError: String?
+    @Published var configLoadWarning: String?
+    @Published private(set) var loginItemEnabled = false
+    @Published private(set) var loginItemMessage = ""
     private var savedConfig: MappingConfig?
     private var pendingConfig: MappingConfig?
     @Published private(set) var importUndoSnapshot: MappingConfig?
@@ -292,7 +295,6 @@ final class AppModel: ObservableObject {
     @Published var usageStatisticsEnabled: Bool { didSet { prefsChanged() } }
     @Published var showStatusItem: Bool { didSet { prefsChanged() } }
     @Published var feedbackSound: Bool { didSet { prefsChanged() } }
-    @Published var seizeDevice: Bool { didSet { prefsChanged() } }
     @Published var exitConfirm: Bool { didSet { prefsChanged() } }
     @Published var showHintBar: Bool { didSet { prefsChanged() } }
     @Published var statusItemCompact: Bool { didSet { prefsChanged() } }
@@ -324,7 +326,6 @@ final class AppModel: ObservableObject {
         self.usageStatisticsEnabled = d.bool(forKey: Prefs.usageStatisticsEnabled)
         self.showStatusItem = d.bool(forKey: Prefs.showStatusItem)
         self.feedbackSound = d.bool(forKey: Prefs.feedbackSound)
-        self.seizeDevice = d.bool(forKey: Prefs.seizeDevice)
         self.exitConfirm = d.bool(forKey: Prefs.exitConfirm)
         self.showHintBar = d.object(forKey: Prefs.showHintBar) == nil ? true : d.bool(forKey: Prefs.showHintBar)
         self.statusItemCompact = d.bool(forKey: Prefs.statusItemCompact)
@@ -335,6 +336,9 @@ final class AppModel: ObservableObject {
             if migrated.version != loaded.version { _ = ConfigStore.save(migrated, to: configURL) }
         } else {
             self.config = defaultConfig()
+            if FileManager.default.fileExists(atPath: configURL.path) {
+                self.configLoadWarning = "配置无法读取，当前使用默认设置。再次保存前会备份原文件；备份失败将保留原文件并停止保存。"
+            }
         }
         self.savedConfig = self.config
         self.usageSnapshot = services?.usageStatistics.snapshot() ?? .empty
@@ -351,6 +355,17 @@ final class AppModel: ObservableObject {
 
     // MARK: 偏好写回
 
+    func refreshLoginItem() {
+        loginItemEnabled = loginItems.isEnabled
+        loginItemMessage = loginItems.statusDescription
+    }
+
+    func setLoginItemEnabled(_ enabled: Bool) {
+        let result = loginItems.setEnabled(enabled)
+        refreshLoginItem()
+        if result.code != 0 { loginItemMessage = result.message }
+    }
+
     private func prefsChanged() {
         let d = UserDefaults.standard
         d.set(voiceMode.rawValue, forKey: Prefs.voiceMode)
@@ -359,7 +374,6 @@ final class AppModel: ObservableObject {
         d.set(usageStatisticsEnabled, forKey: Prefs.usageStatisticsEnabled)
         d.set(showStatusItem, forKey: Prefs.showStatusItem)
         d.set(feedbackSound, forKey: Prefs.feedbackSound)
-        d.set(seizeDevice, forKey: Prefs.seizeDevice)
         d.set(exitConfirm, forKey: Prefs.exitConfirm)
         d.set(showHintBar, forKey: Prefs.showHintBar)
         d.set(statusItemCompact, forKey: Prefs.statusItemCompact)
@@ -373,8 +387,8 @@ final class AppModel: ObservableObject {
     func applyVoiceMode() {
         guard let voice = services?.voiceApp else { return }
         let resolved = VoiceModePolicy.resolve(mode: voiceMode, routing: voiceRoutingMode)
-        voice.switchInput = resolved.switchInput
-        voice.doubao = resolved.triggerTool
+        voice.configureInput(forwardAudio: resolved.forwardAudio,
+                             switchInput: resolved.switchInput, triggerTool: resolved.triggerTool)
     }
 
     func playTestTone() {
@@ -470,15 +484,17 @@ final class AppModel: ObservableObject {
             pendingConfig = candidate
             if let savedConfig { config = savedConfig }
             if config.profiles[currentProfile] == nil { currentProfile = "global" }
-            configSaveError = "配置未保存，已恢复上次生效设置。请检查配置目录权限或磁盘空间后重试。"
+            configSaveError = "配置未保存，已恢复上次生效设置。请检查配置目录权限、备份权限或磁盘空间后重试。"
             return false
         }
         savedConfig = candidate
+        presetUndoSnapshot = nil
         if config.profiles[currentProfile] == nil { currentProfile = "global" }
         importUndoSnapshot = pendingImportUndo
         pendingImportUndo = nil
         pendingConfig = nil
         configSaveError = nil
+        configLoadWarning = nil
         services?.applyConfig(candidate)
         savedTick += 1
         return true

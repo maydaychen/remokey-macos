@@ -6,6 +6,13 @@ enum AppIdentity {
     static let chineseName = "遥键"
     static let bundleIdentifier = "com.remokey.controller"
     static let legacyBundleIdentifier = "com.miremote.controller"
+    static var versionDescription: String {
+        guard let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String,
+              let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String else {
+            return "开发构建（未打包）"
+        }
+        return "\(version) (\(build))"
+    }
 
     private static let preferencesMigrationKey = "RemoKey.didMigrateMiRemotePreferences"
 

@@ -77,7 +77,12 @@ struct RootView: View {
             .toolbar(removing: .sidebarToggle)
             .navigationSplitViewColumnWidth(min: 230, ideal: 250, max: 280)
         } detail: {
-            Group {
+            VStack(spacing: 0) {
+                if let warning = model.configLoadWarning {
+                    Label(warning, systemImage: "exclamationmark.triangle.fill")
+                        .font(.callout).foregroundStyle(.orange)
+                        .padding(Spacing.cardPadding)
+                }
                 switch selection {
                 case .mapping: MappingPage()
                 case .profile: ProfilePage(selection: $selection)

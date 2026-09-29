@@ -192,7 +192,11 @@ separately and are preserved.
 **Why does voice need BlackHole?** The remote mic's audio is first decoded to PCM, which needs a
 virtual audio device to feed the IME as a microphone. After installing
 [BlackHole 2ch](https://existential.audio/blackhole/) (free), set the microphone to BlackHole 2ch
-in the Doubao IME. It is not set as the system default device and does not affect normal calls.
+in your voice tool. Automatic routing temporarily selects BlackHole as the system input and restores it afterward; manual routing leaves the system input unchanged.
+
+The Mac microphone mode only triggers the voice tool and uses the microphone selected by that tool, without requiring BlackHole. Off mode neither forwards remote audio nor triggers the tool. Mode and gain changes apply to the next voice session; an active session still finishes normally.
+
+**What if configuration cannot be parsed?** Settings show a warning while using defaults. Before the next save, RemoKey preserves the original bytes in a unique `config.broken-<UUID>.json` file beside the configuration. If reading or backing up fails, the original is not overwritten. Configuration import and preset application each offer one in-session undo; a later successful edit invalidates the older undo so it cannot erase newer changes.
 
 **Remote/keyboard keys misbehaving after quitting?** RemoKey clears the `hidutil` relay mapping
 on quit; if an abnormal exit leaves it behind, run

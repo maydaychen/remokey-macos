@@ -303,12 +303,16 @@ struct RemoteDiagram: View {
             Image(systemName: item.1)
                 .font(.system(size: item.3 * scale, weight: .medium))
                 .foregroundStyle(.white)
+                .scaleEffect(flashing == item.0 ? 0.86 : 1)
+                .animation(Motion.press, value: flashing == item.0)
                 .position(x: item.2.x * scale, y: item.2.y * scale)
                 .allowsHitTesting(false)
         }
         Text("OK")
             .font(.system(size: 13 * scale, weight: .semibold))
             .foregroundStyle(.white)
+            .scaleEffect(flashing == .ok ? 0.86 : 1)
+            .animation(Motion.press, value: flashing == .ok)
             .position(x: RemoteDiagramGeometry.ringCenter.x * scale,
                       y: RemoteDiagramGeometry.ringCenter.y * scale)
             .allowsHitTesting(false)

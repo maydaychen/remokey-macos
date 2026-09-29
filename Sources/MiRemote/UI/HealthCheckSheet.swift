@@ -166,10 +166,6 @@ struct HealthCheckSheet: View {
                     return (.ok, "", nil, nil)
                 }
                 return (.bad, "配置文件解析失败，当前使用默认配置", "恢复默认配置（备份旧文件）", {
-                    let broken = model.configURL.deletingLastPathComponent()
-                        .appendingPathComponent("config.broken.json")
-                    try? FileManager.default.removeItem(at: broken)
-                    try? FileManager.default.moveItem(at: model.configURL, to: broken)
                     model.config = defaultConfig()
                     model.saveConfig()
                 })

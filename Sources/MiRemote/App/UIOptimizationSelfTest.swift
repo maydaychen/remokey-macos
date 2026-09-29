@@ -35,6 +35,15 @@ enum UIOptimizationSelfTest {
         check(model.importConfig(imported), "再次导入成功")
         model.updateBinding(for: .tv) { $0.tap = .system("mute") }
         check(model.importUndoSnapshot == nil, "后续编辑不允许过期撤销覆盖新修改")
+        model.applyPreset(Presets.all[0], to: nil, onlyFillEmpty: false)
+        check(model.presetUndoSnapshot != nil, "预设成功套用后可撤销")
+        model.undoPresetApply()
+        check(model.presetUndoSnapshot == nil, "预设撤销成功清除快照")
+        model.applyPreset(Presets.all[0], to: nil, onlyFillEmpty: false)
+        model.updateBinding(for: .power) { $0.tap = .system("mute") }
+        model.undoPresetApply()
+        check(model.presetUndoSnapshot == nil && model.binding(for: .power).tap == .system("mute"),
+              "后续编辑让预设旧撤销失效，不抹掉新修改")
 
         let legacyVoice = #"{"keyName":"fn","mode":"tap","imeBundlePrefix":null}"#
         let legacy = try? JSONDecoder().decode(VoiceTriggerRule.self, from: Data(legacyVoice.utf8))
@@ -83,6 +92,6 @@ enum UIOptimizationSelfTest {
         meter.streamStarted(sampleRate: 16000)
         meter.write([1000])
         check((levels.last ?? 0) > 0, "新会话首帧立即显示")
-        return passed
+        return PreferencesRegressionSelfTest.run() && passed
     }
 }

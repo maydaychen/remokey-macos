@@ -339,6 +339,7 @@ struct BatteryRingView: View {
 @MainActor
 final class FloatingBadgeController {
     private var panel: NSPanel?
+    private let visibility = PanelVisibility()
     private let model: AppModel
     private var cancellables: Set<AnyCancellable> = []
     /// 场景切换闪现（gamepad-ux C2：前台 App 变化致 per-app 覆盖生效时提示「XX 布局」）
@@ -434,29 +435,11 @@ final class FloatingBadgeController {
             panel.setFrame(NSRect(x: f.maxX - size.width - 24, y: f.minY + 24,
                                   width: size.width, height: size.height), display: true)
         }
-        // 进入模式：淡入（已在前台则只换内容不重播动画）
-        if !panel.isVisible {
-            panel.alphaValue = 0
-            panel.orderFrontRegardless()
-            NSAnimationContext.runAnimationGroup { ctx in
-                ctx.duration = Motion.fadeInDuration
-                panel.animator().alphaValue = 1
-            }
-        } else {
-            panel.orderFrontRegardless()
-        }
+        visibility.show(panel)
     }
 
     private func hide() {
         displayedText = nil
-        guard let panel, panel.isVisible else { return }
-        // 退出模式：淡出后收起
-        NSAnimationContext.runAnimationGroup({ ctx in
-            ctx.duration = Motion.fadeOutDuration
-            panel.animator().alphaValue = 0
-        }, completionHandler: {
-            panel.orderOut(nil)
-            panel.alphaValue = 1
-        })
+        if let panel { visibility.hide(panel) }
     }
 }

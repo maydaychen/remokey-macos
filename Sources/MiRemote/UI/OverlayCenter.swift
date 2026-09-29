@@ -156,6 +156,7 @@ final class OverlayCenter {
 
     private var active: Kind?
     private var panel: NSPanel?
+    private let hintVisibility = PanelVisibility()
     private let uiState = OverlayUIState()
     private var escMonitor: Any?
 
@@ -660,27 +661,11 @@ final class OverlayCenter {
             hintPanel.setFrame(NSRect(x: f.midX - size.width / 2, y: f.minY + 16,
                                       width: size.width, height: size.height), display: true)
         }
-        if !hintPanel.isVisible {
-            hintPanel.alphaValue = 0
-            hintPanel.orderFrontRegardless()
-            NSAnimationContext.runAnimationGroup { ctx in
-                ctx.duration = Motion.fadeInDuration
-                hintPanel.animator().alphaValue = 1
-            }
-        } else {
-            hintPanel.orderFrontRegardless()
-        }
+        hintVisibility.show(hintPanel)
     }
 
     private func hideHintBar() {
-        guard let hintPanel, hintPanel.isVisible else { return }
-        NSAnimationContext.runAnimationGroup({ ctx in
-            ctx.duration = Motion.fadeOutDuration
-            hintPanel.animator().alphaValue = 0
-        }, completionHandler: {
-            hintPanel.orderOut(nil)
-            hintPanel.alphaValue = 1
-        })
+        if let hintPanel { hintVisibility.hide(hintPanel) }
     }
 
     private func log(_ msg: String) { NSLog("[OverlayCenter] %@", msg) }

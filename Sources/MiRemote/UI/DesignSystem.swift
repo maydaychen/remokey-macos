@@ -34,9 +34,14 @@ enum Radius {
 /// 动效体系：浮层弹入用 spring，选中/焦点切换用 0.15s 缓动；
 /// AppKit 侧（NSAnimationContext）淡入/淡出统一走这两个时长。
 enum Motion {
-    static let overlay = Animation.spring(response: 0.3, dampingFraction: 0.85)
-    static let select = Animation.easeInOut(duration: 0.15)
-    static let focus = Animation.easeInOut(duration: 0.2)
+    static var reduceMotion: Bool { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
+    static func optional(_ animation: Animation, reduceMotion: Bool) -> Animation? {
+        reduceMotion ? nil : animation
+    }
+    static var overlay: Animation? { optional(.spring(response: 0.3, dampingFraction: 0.85), reduceMotion: reduceMotion) }
+    static var select: Animation? { optional(.easeInOut(duration: 0.15), reduceMotion: reduceMotion) }
+    static var focus: Animation? { optional(.easeInOut(duration: 0.2), reduceMotion: reduceMotion) }
+    static var press: Animation? { optional(.easeOut(duration: 0.1), reduceMotion: reduceMotion) }
     static let fadeInDuration: TimeInterval = 0.18
     static let fadeOutDuration: TimeInterval = 0.2
     /// 微提示出现 / 退场（「已保存」一类 toast）
@@ -45,7 +50,11 @@ enum Motion {
     /// 实时电平表刷新
     static let meter = Animation.linear(duration: 0.08)
     static func meterAnimation(reduceMotion: Bool) -> Animation? { reduceMotion ? nil : meter }
-    static func selfCheck() -> Bool { meterAnimation(reduceMotion: true) == nil && meterAnimation(reduceMotion: false) != nil }
+    static func selfCheck() -> Bool {
+        meterAnimation(reduceMotion: true) == nil && meterAnimation(reduceMotion: false) != nil
+            && optional(.default, reduceMotion: true) == nil
+            && optional(.default, reduceMotion: false) != nil
+    }
 }
 
 /// 每页正文上方的标题与简短说明，避免占用 macOS 工具栏玻璃区域。
