@@ -207,9 +207,11 @@ final class GUIAppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         levelSink.onLevel = { [weak self] rms in
             DispatchQueue.main.async { self?.model.noteLevel(rms) }
         }
-        services.health.onChange = { [weak self] state in
+        services.health.onChange = { [weak self, weak health = services.health] state in
+            let secureInput = health?.sourcesSnapshot.secureInput ?? false
             DispatchQueue.main.async {
                 self?.model.healthState = state
+                self?.model.secureInputActive = secureInput
             }
         }
         services.usageStatistics.onChange = { [weak self] in

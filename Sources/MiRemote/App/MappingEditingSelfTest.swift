@@ -7,7 +7,7 @@ enum MappingEditingSelfTest {
     }
 
     static func run() -> Bool {
-        var passed = true
+        var passed = SecureInputSelfTest.run()
         func check(_ value: Bool, _ message: String) {
             if !value { passed = false; print("FAIL  映射编辑：\(message)") }
         }

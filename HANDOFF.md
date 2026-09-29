@@ -59,7 +59,7 @@ MappingEngine 支持 tap/hold/double/层/手势状态机（selfCheck 全过）�
 
 ## 遗留问题 ⚠️
 
-**Secure Input 限制（v1 接受）**：密码输入（Secure Event Input）期间 CGEventTap 被系统旁路而 hidutil 映射仍生效，遥控器方向键会以中转键（F13/F19/F20/小键盘 Clear）泄漏进前台应用（仅遥控器受影响，真键盘不经过重映射不受影响）；未来可轮询 `IsSecureEventInputEnabled()` 在 Secure Input 期间临时卸载方向键映射。
+**Secure Input 兼容**：约每 200 ms 查询 `IsSecureEventInputEnabled()`，设备映射切为方向／OK／音量原生直通、其他键静默；动作引擎清层、取消宏并关闭控制浮层，返回键暂停，ATVV 保持独立。`InputMappingLifecycle` 统一启动、暂停、重连和健康恢复的目标映射，手动暂停不被安全输入退出覆盖。轮询及 hidutil 切换仍存在短暂窗口，实际密码框／按住切换验收见 `TESTPLAN.md`。
 
 **返回键（0xF1）完全收不到**——已修复，**实机验证通过**（2026-07-19，全键位+语音并行均正常）。
 - 根因（代码对照 hidprobe 得出）：HIDEngine 先试 `IOHIDManagerOpen(seize)`（蓝牙键盘必失败 0xE00002C1）→ `IOHIDManagerClose` → 再以 None 重开。同一 IOHIDManager 失败 open 后 close 再 open，重开返回 success 但已枚举设备不会真正重新打开——InputValue 回调永远零事件。hidprobe 从不走这个流程，所以能读到 0xF1。
@@ -87,6 +87,7 @@ Sources/MiRemote/
 ├── Audio/AudioBridge.swift       # PCM→BlackHole；WAVSink 调试；TeeSink
 ├── Audio/DefaultInput.swift      # 默认麦克风切换/还原
 ├── HID/KeyRemapper.swift   # hidutil 中转表 + TapEngine(CGEventTap)
+├── HID/InputMappingLifecycle.swift # 安全输入检测、目标映射与失败重试状态
 ├── HID/HIDEngine.swift     # IOHID 监听（back 键通道，当前收不到——遗留bug）
 ├── Mapping/MappingEngine.swift   # tap/hold/double/层/手势状态机
 ├── Actions/ActionRunner.swift    # CGEvent合成(左右修饰键)/系统动作/openApp/shell

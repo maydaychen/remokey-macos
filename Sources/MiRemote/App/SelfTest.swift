@@ -649,11 +649,6 @@ enum SelfTest {
             if case .broken = HealthMonitor.computeOverall(s) {} else {
                 expect(false, "健康态：恢复后 tap 失效重新按故障判定")
             }
-            expect(!TapEngine.shouldAutoReinstall(suspended: true, tapEnabled: true, mappingInstalled: false)
-                   && TapEngine.shouldAutoReinstall(suspended: false, tapEnabled: true, mappingInstalled: false)
-                   && !TapEngine.shouldAutoReinstall(suspended: false, tapEnabled: true, mappingInstalled: true)
-                   && !TapEngine.shouldAutoReinstall(suspended: false, tapEnabled: false, mappingInstalled: false),
-                   "TapEngine 自动重装判据：暂停/在位/无 tap 一律豁免")
         }
 
         // M6-1. EnvironmentCheck API 健全性：只断言可调用不崩、返回结构完整，

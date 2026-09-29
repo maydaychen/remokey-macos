@@ -11,11 +11,8 @@ import os
 /// 纯原生场景就地改写回方向键 keycode 放行（保住系统 autorepeat 与零延迟），
 /// 层/手势场景吞掉喂引擎。
 ///
-/// 已知限制（v1 接受）：Secure Input（密码框等安全输入）期间 CGEventTap 被系统
-/// 旁路，而 hidutil 映射仍然生效——遥控器方向键会以中转键（F13/F19/F20/小键盘
-/// Clear）泄漏进前台应用，破坏原生光标导航。只有遥控器受影响，真键盘不经过
-/// hidutil 重映射、不受影响。未来可轮询 IsSecureEventInputEnabled()，进入
-/// Secure Input 时临时卸载方向键映射、退出后重装。
+/// Secure Input 期间改用保护表：方向/OK/音量保持原生，其余键静默。
+/// 200 ms 轮询存在切换窗口；不绕过系统键盘保护，退出后恢复前清空输入状态。
 
 enum KeyRemapper {
 
@@ -54,6 +51,16 @@ enum KeyRemapper {
 
     private static var mappingTable: [(src: UInt32, dst: UInt32)] {
         table.map { ($0.src, $0.dst) } + silentTable
+    }
+
+    static func mappingTable(for mode: RemoteMappingMode) -> [(src: UInt32, dst: UInt32)] {
+        switch mode {
+        case .normal: return mappingTable
+        case .unmapped: return []
+        case .secureInput:
+            let native: Set<RemoteKey> = [.up, .down, .left, .right, .ok, .volUp, .volDown]
+            return table.map { ($0.src, native.contains($0.key) ? $0.src : 0x70) } + silentTable
+        }
     }
 
     /// 方向键 → 原生方向键 keycode（就地改写放行用）。
@@ -175,13 +182,13 @@ enum KeyRemapper {
     /// 安装重映射（幂等）。保留设备原有的第三方映射条目共存。
     /// 快照未能建立（现有映射读不到）时拒绝安装——绝不在未知现状上整表覆盖。
     @discardableResult
-    static func install() -> Bool {
+    static func install(mode: RemoteMappingMode = .normal) -> Bool {
         hidutilLock.lock(); defer { hidutilLock.unlock() }
         guard saveExistingMappingIfNeeded(), let foreign = savedForeign else {
             log?("hidutil 映射安装跳过：无法确认设备现有映射（健康检查会重试）")
             return false
         }
-        var entries = mappingTable.map {
+        var entries = mappingTable(for: mode).map {
             entryJSON(src: 0x700000000 + UInt64($0.src), dst: 0x700000000 + UInt64($0.dst))
         }
         entries += foreign.map { entryJSON(src: $0.src, dst: $0.dst) }
@@ -223,8 +230,8 @@ enum KeyRemapper {
 
     /// 在位判据（纯函数，供 self-test）：本程序每条 (src,dst) 必须唯一在位且目标正确。
     /// 同源重复条目或被第三方改到错误目标 → 不算在位（健康检查触发重装修复）。
-    static func mappingSatisfied(_ pairs: [(src: UInt64, dst: UInt64)]) -> Bool {
-        for entry in mappingTable {
+    static func mappingSatisfied(_ pairs: [(src: UInt64, dst: UInt64)], mode: RemoteMappingMode = .normal) -> Bool {
+        for entry in mappingTable(for: mode) {
             let src = 0x700000000 + UInt64(entry.src)
             let dst = 0x700000000 + UInt64(entry.dst)
             let matches = pairs.filter { $0.src == src }
@@ -235,11 +242,11 @@ enum KeyRemapper {
 
     /// 只读查询：本程序全部中转条目是否在位（nil = 查询/解析失败）。
     /// HealthMonitor 周期校验用，判据见 mappingSatisfied（缺失/错目标/重复即不在位）。
-    static func mappingPresent() -> Bool? {
+    static func mappingPresent(mode: RemoteMappingMode = .normal) -> Bool? {
         hidutilLock.lock(); defer { hidutilLock.unlock() }
         let r = runHidutil(["property", "--matching", matching, "--get", "UserKeyMapping"], capture: true)
         guard r.ok, let pairs = parseUserKeyMapping(r.output) else { return nil }
-        return mappingSatisfied(pairs)
+        return mappingSatisfied(pairs, mode: mode)
     }
 
     /// 恢复设备原有映射。持有快照 → 写回快照，成功后清除（防服务重启恢复过期状态）；
@@ -281,9 +288,9 @@ final class TapEngine: @unchecked Sendable {
     weak var delegate: HIDEngineDelegate?
     /// 方向键分流的快照来源（MappingEngine）。nil 时方向键全走引擎路径（安全默认）。
     weak var router: MappingEngine?
-    /// hidutil 映射在位状态回调（HealthMonitor.setMappingInstalled 接线）。
+    /// hidutil 映射在位状态和安全输入状态回调（HealthMonitor.setMappingState 接线）。
     /// tap 存活与映射在位是两个独立健康源，不再经 hidSeizeState 合并上报。
-    var onMappingState: ((Bool) -> Void)?
+    var onMappingState: ((_ installed: Bool, _ secureInput: Bool) -> Void)?
     /// tap 与 run-loop source：生命周期操作（start/stop/暂停/重装/健康检查）全部
     /// 串行在 healthQueue 上执行（start/stop 用 sync 投递），杜绝 stop 后残留重装。
     private var tap: CFMachPort?
@@ -296,15 +303,15 @@ final class TapEngine: @unchecked Sendable {
         /// OK 键物理按住（tap 回调同步维护——OK 是中转键，回调能同步看到；
         /// 方向键分流用它替代快照里的异步 okDown，消掉手势漏判窗口）。
         var okDown = false
-        /// hidutil 映射当前是否已安装（失效安全的恢复判据）。
-        var mappingInstalled = false
-        /// 暂停遥控位：true 期间映射保持卸载，健康检查/重装一律豁免。
-        var suspended = false
+        var secureInput = false
     }
     private let stateLock = OSAllocatedUnfairLock(initialState: PressState())
 
     /// 低频健康检查：tap 可能被系统静默禁用（辅助功能撤权等），每 30s 校验一次。
     private var healthTimer: DispatchSourceTimer?
+    private var secureInputTimer: DispatchSourceTimer?
+    private var lastMappingAttempt: TimeInterval = 0
+    private let mapping = InputMappingLifecycle()
     private let healthQueue = DispatchQueue(label: "com.miremote.taphealth")
 
     init(delegate: HIDEngineDelegate?) {
@@ -334,37 +341,46 @@ final class TapEngine: @unchecked Sendable {
     }
 
     func start() {
-        guard let (tap, rls) = makeTap() else {
-            delegate?.hidLog("TAP 创建失败（需辅助功能权限），清理可能残留的 hidutil 映射")
-            // 上次异常退出可能残留映射；tap 起不来绝不留映射。
-            // uninstall 此时无快照——按现状只剔除本程序条目，不动第三方映射。
-            healthQueue.sync {
-                _ = KeyRemapper.uninstall()
-                // tap 创建失败不代表引擎不该运行——起健康定时器，30s 后自动重试
-                // 重建 tap（否则「所有按键失灵」只能靠用户手动重启 App 才能恢复）。
-                startHealthTimerOnce()
+        healthQueue.sync {
+            guard !mapping.running else { return }
+            mapping.running = true
+            refreshSecureInput()
+            if let (tap, rls) = makeTap() {
+                self.tap = tap
+                self.runLoopSource = rls
+                mapping.tapAvailable = true
             }
-            delegate?.hidSeizeState(false)
-            return
-        }
-        let installed: Bool = healthQueue.sync {
-            self.tap = tap
-            self.runLoopSource = rls
-            let ok = KeyRemapper.install()
-            stateLock.withLock { $0.mappingInstalled = ok }
+            applyMapping()
+            delegate?.hidSeizeState(mapping.tapAvailable)
             startHealthTimerOnce()
-            return ok
+            let timer = DispatchSource.makeTimerSource(queue: healthQueue)
+            timer.schedule(deadline: .now() + .milliseconds(200), repeating: .milliseconds(200),
+                           leeway: .milliseconds(20))
+            timer.setEventHandler { [weak self] in
+                guard let self, self.mapping.running else { return }
+                let changed = self.refreshSecureInput()
+                if changed && !self.mapping.secureInput {
+                    self.healthCheck()
+                    return
+                }
+                // 仅切换和失败重试写 hidutil，稳定态轮询只读 Carbon 标志。
+                if changed || (self.mapping.applied != self.mapping.desired &&
+                               ProcessInfo.processInfo.systemUptime - self.lastMappingAttempt >= 1) {
+                    self.applyMapping()
+                }
+            }
+            timer.resume()
+            secureInputTimer = timer
         }
-        onMappingState?(installed)
-        delegate?.hidSeizeState(true)
-        delegate?.hidLog(installed ? "TAP 就绪，hidutil 中转映射已安装"
-                                   : "TAP 就绪，但 hidutil 映射安装失败（中转键位不生效）")
     }
 
     func stop() {
         healthQueue.sync {
+            mapping.running = false
             healthTimer?.cancel()
             healthTimer = nil
+            secureInputTimer?.cancel()
+            secureInputTimer = nil
             if let tap {
                 CGEvent.tapEnable(tap: tap, enable: false)
                 CFMachPortInvalidate(tap)
@@ -374,17 +390,14 @@ final class TapEngine: @unchecked Sendable {
             }
             tap = nil
             runLoopSource = nil
-            KeyRemapper.uninstall()
+            mapping.tapAvailable = false
+            mapping.reconcile(force: true)
+            mapping.secureInput = false
+            KeyLearningGate.shared.setSecureInputActive(false)
             releaseNativeHeld()
             stateLock.withLock { $0 = PressState() }
         }
-        onMappingState?(false)
-    }
-
-    /// 「tap 恢复后是否允许自动重装映射」的纯判据（healthCheck 用，self-test 直接测）：
-    /// 暂停期间一律不装；tap 不在或映射已在位也不装。
-    static func shouldAutoReinstall(suspended: Bool, tapEnabled: Bool, mappingInstalled: Bool) -> Bool {
-        !suspended && tapEnabled && !mappingInstalled
+        onMappingState?(false, false)
     }
 
     /// 暂停/恢复遥控（MappingEngine.onSuspendChanged 接线）：
@@ -392,27 +405,11 @@ final class TapEngine: @unchecked Sendable {
     /// 恢复=tap 在运行则幂等重装。串行在 healthQueue 上执行，与健康检查天然互斥。
     func setSuspended(_ suspended: Bool) {
         healthQueue.async { [weak self] in
-            guard let self else { return }
-            let changed = self.stateLock.withLock { st -> Bool in
-                guard st.suspended != suspended else { return false }
-                st.suspended = suspended
-                return true
-            }
-            guard changed else { return }
-            if suspended {
-                KeyRemapper.uninstall()
-                self.stateLock.withLock { $0.mappingInstalled = false }
-                self.releaseNativeHeld()
-                self.stateLock.withLock { $0.okDown = false }
-                self.onMappingState?(false)
-                self.delegate?.hidLog("遥控已暂停：hidutil 映射已卸载（按键回系统原生）")
-            } else if self.tap != nil {
-                let ok = KeyRemapper.install()
-                self.stateLock.withLock { $0.mappingInstalled = ok }
-                self.onMappingState?(ok)
-                self.delegate?.hidLog(ok ? "遥控已恢复：hidutil 映射已重装"
-                                         : "遥控恢复：hidutil 映射重装失败（健康检查会重试）")
-            }
+            guard let self, self.mapping.running else { return }
+            self.mapping.suspended = suspended
+            self.refreshSecureInput()
+            self.resetPressState()
+            self.applyMapping()
         }
     }
 
@@ -422,9 +419,10 @@ final class TapEngine: @unchecked Sendable {
     /// 体检页的「重建通道」按钮会变成按了没反应。
     func reinstallMapping(reason: String) {
         healthQueue.async { [weak self] in
-            guard let self else { return }
-            if self.stateLock.withLock({ $0.suspended }) {
-                self.delegate?.hidLog("遥控已暂停，跳过映射重装（\(reason)）")
+            guard let self, self.mapping.running else { return }
+            self.refreshSecureInput()
+            if self.mapping.secureInput || self.mapping.suspended {
+                self.applyMapping(force: true)
                 return
             }
             if self.tap == nil {
@@ -434,17 +432,40 @@ final class TapEngine: @unchecked Sendable {
                 }
                 self.tap = tap
                 self.runLoopSource = rls
+                self.mapping.tapAvailable = true
                 self.resetPressState()
                 self.router?.resetInputState(reason: "重装映射时重建 TAP")
                 self.delegate?.hidSeizeState(true)
                 self.delegate?.hidLog("TAP 已重建（\(reason)）")
             }
-            let ok = KeyRemapper.install()
-            self.stateLock.withLock { $0.mappingInstalled = ok }
-            self.onMappingState?(ok)
-            self.delegate?.hidLog(ok ? "hidutil 映射已重装（\(reason)）"
-                                     : "hidutil 映射重装失败（\(reason)）")
+            self.mapping.tapAvailable = self.tap.map { CGEvent.tapIsEnabled(tap: $0) } ?? false
+            self.applyMapping(force: true)
         }
+    }
+
+    /// 仅在 healthQueue 读取系统标志；所有映射写入前重读，覆盖启动/唤醒/手动修复。
+    @discardableResult
+    private func refreshSecureInput() -> Bool {
+        let systemEnabled = SecureInputStatus.isEnabled()
+        let active = InputMappingLifecycle.shouldProtect(
+            systemEnabled: systemEnabled, wasProtected: mapping.secureInput,
+            nativeKeyDown: !systemEnabled && mapping.secureInput && SecureInputStatus.nativeKeyIsDown())
+        guard mapping.secureInput != active else { return false }
+        mapping.secureInput = active
+        KeyLearningGate.shared.setSecureInputActive(active)
+        stateLock.withLock { $0.secureInput = active }
+        router?.setSecureInputActive(active)
+        resetPressState()
+        delegate?.hidLog(active ? "安全输入中，自定义控制已暂停" : "安全输入结束，按手动暂停状态恢复映射")
+        return true
+    }
+
+    private func applyMapping(force: Bool = false) {
+        mapping.tapAvailable = tap.map { CGEvent.tapIsEnabled(tap: $0) } ?? false
+        lastMappingAttempt = ProcessInfo.processInfo.systemUptime
+        let ok = mapping.reconcile(force: force)
+        onMappingState?(mapping.isInstalled, mapping.secureInput)
+        if !ok { delegate?.hidLog("hidutil 映射切换失败，将重试；安全输入期间请使用实体键盘") }
     }
 
     /// 清空按压锁存（OK 物理态 / 原生按住方向）。设备移除、系统睡眠、tap 失效恢复时调用。
@@ -487,8 +508,12 @@ final class TapEngine: @unchecked Sendable {
     }
 
     private func healthCheck() {
-        let suspended = stateLock.withLock { $0.suspended }
-        if suspended { return }
+        guard mapping.running else { return }
+        refreshSecureInput()
+        if mapping.secureInput || mapping.suspended {
+            applyMapping()
+            return
+        }
         guard let tap else {
             // tap 从未建成或已彻底死亡（不是「被禁用」，是 CFMachPort 都不在）：
             // 每 30s 重试重建，否则「事件注入通道」死透后只能靠用户手动重启 App。
@@ -500,24 +525,14 @@ final class TapEngine: @unchecked Sendable {
             self.runLoopSource = rls
             resetPressState()
             router?.resetInputState(reason: "健康检查重建 TAP")
-            let ok = KeyRemapper.install()
-            stateLock.withLock { $0.mappingInstalled = ok }
-            onMappingState?(ok)
+            mapping.tapAvailable = true
+            applyMapping()
             delegate?.hidSeizeState(true)
-            delegate?.hidLog(ok ? "健康检查：TAP 已重建，hidutil 映射已重装"
-                                 : "健康检查：TAP 已重建，但 hidutil 映射安装失败")
             return
         }
-        let installed = stateLock.withLock { $0.mappingInstalled }
         if CGEvent.tapIsEnabled(tap: tap) {
-            // tap 健康。若此前因失效卸载过映射，恢复后自动重装。
-            if Self.shouldAutoReinstall(suspended: suspended, tapEnabled: true,
-                                        mappingInstalled: installed),
-               KeyRemapper.install() {
-                stateLock.withLock { $0.mappingInstalled = true }
-                onMappingState?(true)
-                delegate?.hidLog("健康检查：TAP 已恢复，hidutil 映射已重装")
-            }
+            mapping.tapAvailable = true
+            applyMapping()
             return
         }
         delegate?.hidLog("健康检查：TAP 已失效，尝试恢复")
@@ -527,21 +542,26 @@ final class TapEngine: @unchecked Sendable {
             resetPressState()
             router?.resetInputState(reason: "健康检查恢复 tap")
             delegate?.hidSeizeState(true)   // 失效期间上报过 false，恢复必须对称上报
-        } else if installed {
-            KeyRemapper.uninstall()
-            stateLock.withLock { $0.mappingInstalled = false }
-            onMappingState?(false)
+        } else {
             resetPressState()
             router?.resetInputState(reason: "tap 失效")
             delegate?.hidLog("健康检查：TAP 无法恢复，已卸载 hidutil 映射防止中转键泄漏（恢复后自动重装）")
             delegate?.hidSeizeState(false)
         }
+        mapping.tapAvailable = CGEvent.tapIsEnabled(tap: tap)
+        applyMapping()
     }
 
     /// tap 被系统禁用（超时/用户输入）后的恢复：重启成功则复位输入状态
     /// （禁用期间可能丢 keyUp）；失败立即卸载映射。在 healthQueue 上执行
     ///（与 stop/暂停/重装串行互斥；tap 回调线程只投递不直接操作生命周期）。
     private func recoverDisabledTap(_ reason: String) {
+        guard mapping.running else { return }
+        refreshSecureInput()
+        if mapping.secureInput || mapping.suspended {
+            applyMapping()
+            return
+        }
         guard let tap else { return }
         CGEvent.tapEnable(tap: tap, enable: true)
         if CGEvent.tapIsEnabled(tap: tap) {
@@ -551,13 +571,12 @@ final class TapEngine: @unchecked Sendable {
             delegate?.hidSeizeState(true)
         } else {
             delegate?.hidLog("TAP 被禁用（\(reason)）且重启失败，卸载 hidutil 映射防止中转键泄漏")
-            KeyRemapper.uninstall()
-            stateLock.withLock { $0.mappingInstalled = false }
-            onMappingState?(false)
             resetPressState()
             router?.resetInputState(reason: "tap 失效")
             delegate?.hidSeizeState(false)
         }
+        mapping.tapAvailable = CGEvent.tapIsEnabled(tap: tap)
+        applyMapping()
     }
 
     // MARK: - 事件回调
@@ -572,6 +591,8 @@ final class TapEngine: @unchecked Sendable {
         guard let key = KeyRemapper.keycodeMap[keycode] else {
             return Unmanaged.passUnretained(event) // 非中转键，放行
         }
+        // 若 tap 在保护切换窗口仍收到旧中转事件，吞掉它；绝不送学习或动作引擎。
+        if stateLock.withLock({ $0.secureInput }) { return nil }
         let isRepeat = event.getIntegerValueField(.keyboardEventAutorepeat) != 0
         if KeyLearningGate.shared.captures(key) {
             if !isRepeat {

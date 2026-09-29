@@ -148,6 +148,11 @@ struct HealthCheckSheet: View {
                     return (.warn, "引擎未运行（预览模式）", nil, nil)
                 }
                 let sources = services.health.sourcesSnapshot
+                if sources.secureInput {
+                    return sources.mappingInstalled
+                        ? (.ok, "安全输入保护中，自定义控制已暂停", nil, nil)
+                        : (.warn, "安全输入保护未就绪，请暂用实体键盘", "重试保护映射", { services.reinstallMapping() })
+                }
                 if sources.suspended { return (.ok, "已主动暂停，恢复遥控后启用", nil, nil) }
                 if !sources.keysEnabled { return (.ok, "当前未启用按键映射", nil, nil) }
                 if sources.mappingQueryFailed {

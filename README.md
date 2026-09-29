@@ -277,9 +277,11 @@ hidutil property --set '{"UserKeyMapping":[]}'
 </details>
 
 <details>
-<summary><strong>Secure Input 期间为什么可能出现中转键？</strong></summary>
+<summary><strong>密码输入期间遥控器会怎样工作？</strong></summary>
 
-密码输入等 Secure Event Input 场景会让系统旁路 `CGEventTap`，而设备级 `hidutil` 映射仍然有效，因此遥控器方向键可能把中转键送入前台。真实键盘不受影响，这是当前已知限制。
+检测到 Secure Event Input 后，遥键自动切换设备保护映射：方向键、OK（Return）和音量键保留原生行为，其他自定义按键静默，返回键、自定义快捷键和手势暂停；进行中的宏、鼠标模式和控制浮层会清理。语音 ATVV 链路独立运行。
+
+退出安全输入后，等待方向／Return／音量键释放再恢复普通映射；实体键盘按住这些键也会延后恢复。如果此前手动暂停了遥控，则继续保持暂停。菜单栏与体检页显示保护状态。检测约每 200 ms 执行一次，检测与映射切换并非原子操作，切换瞬间仍可能存在短暂窗口；保护映射写入失败时会提示暂用实体键盘并自动重试。
 
 </details>
 

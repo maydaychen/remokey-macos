@@ -6,6 +6,7 @@ final class KeyLearningGate: @unchecked Sendable {
     static let shared = KeyLearningGate()
     private struct State {
         var active = false
+        var secureInput = false
         var voiceInProgress = false
         var held: Set<RemoteKey> = []
     }
@@ -13,9 +14,15 @@ final class KeyLearningGate: @unchecked Sendable {
     var isActive: Bool { state.withLock { $0.active } }
     @discardableResult func setActive(_ active: Bool) -> Bool {
         state.withLock {
-            guard !active || !$0.voiceInProgress else { return false }
+            guard !active || (!$0.voiceInProgress && !$0.secureInput) else { return false }
             $0.active = active
             return true
+        }
+    }
+    func setSecureInputActive(_ active: Bool) {
+        state.withLock {
+            $0.secureInput = active
+            if active { $0.active = false; $0.held.removeAll() }
         }
     }
     func beginVoice() -> Bool {

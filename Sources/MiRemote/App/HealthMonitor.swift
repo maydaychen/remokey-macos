@@ -27,6 +27,8 @@ struct HealthSources: Equatable {
     var inputMonitoringGranted = true
     /// 暂停遥控位：暂停期间映射被有意卸载，tap/映射两项不按故障判定、不自动重装。
     var suspended = false
+    /// 安全输入期间安装原生/静默保护表，不能按普通中转表缺失重装。
+    var secureInput = false
     /// hidutil 映射在位查询失败（遥控器不在场/hidutil 异常）：查询失败≠映射缺失，
     /// mappingInstalled 保留旧值，此位单独标记 degraded 提示。
     var mappingQueryFailed = false
@@ -228,7 +230,14 @@ final class HealthMonitor: @unchecked Sendable {
         if !s.accessibilityGranted {
             broken.append("辅助功能权限被撤销（按键映射与豆包触发不可用）")
         }
-        if s.keysEnabled && s.suspended {
+        if s.keysEnabled && s.secureInput {
+            degraded.append("安全输入保护中，自定义控制已暂停（方向、OK 和音量使用原生按键，释放后可恢复）")
+            if !s.mappingInstalled {
+                broken.append("安全输入保护映射未就绪，请暂用实体键盘（自动重试中）")
+            } else if s.mappingQueryFailed {
+                degraded.append("安全输入保护映射状态暂无法确认，请暂用实体键盘")
+            }
+        } else if s.keysEnabled && s.suspended {
             // 用户主动暂停：映射有意卸载，不算故障，仅提示。
             degraded.append("遥控已暂停（按键映射临时停用，恢复开关在菜单栏面板）")
         } else {
@@ -282,6 +291,13 @@ final class HealthMonitor: @unchecked Sendable {
     func setTapAlive(_ v: Bool)         { update { $0.tapAlive = v } }
     func setMappingInstalled(_ v: Bool) { update { $0.mappingInstalled = v } }
     func setSuspended(_ v: Bool)        { update { $0.suspended = v } }
+    func setMappingState(installed: Bool, secureInput: Bool) {
+        update {
+            $0.mappingInstalled = installed
+            $0.secureInput = secureInput
+            $0.mappingQueryFailed = false
+        }
+    }
 
     /// 周期健康检查：权限（60s，被撤时日志+状态回调）+ hidutil 映射在位校验。
     /// 只读操作（hidutil --get / AXIsProcessTrusted / IOHIDCheckAccess），发现映射缺失
@@ -304,14 +320,13 @@ final class HealthMonitor: @unchecked Sendable {
         let im = EnvironmentCheck.inputMonitoring().state != .denied
         var mappingMissing = false
         var queryFailed = false
-        let (keys, tapAlive, suspended) = state.withLock {
-            ($0.sources.keysEnabled, $0.sources.tapAlive, $0.sources.suspended)
-        }
+        let snapshot = sourcesSnapshot
+        let shouldCheck = snapshot.keysEnabled && (snapshot.secureInput || (snapshot.tapAlive && !snapshot.suspended))
         // 暂停期间映射被有意卸载，不查在位、不触发重装。
         // 三态处理：true=在位、false=缺失（触发重装）、nil=查询失败（≠缺失，
         // mappingInstalled 保留旧值，只标记 degraded，不盲目重装）。
-        if keys, tapAlive, !suspended {
-            switch KeyRemapper.mappingPresent() {
+        if shouldCheck {
+            switch KeyRemapper.mappingPresent(mode: snapshot.secureInput ? .secureInput : .normal) {
             case true?:  break
             case false?: mappingMissing = true
             case nil:    queryFailed = true
@@ -320,7 +335,9 @@ final class HealthMonitor: @unchecked Sendable {
         update { s in
             s.accessibilityGranted = ax
             s.inputMonitoringGranted = im
-            if keys, tapAlive, !suspended {
+            // hidutil 查询期间模式可能已切换，旧结果不能覆盖新映射状态。
+            guard s.secureInput == snapshot.secureInput && s.suspended == snapshot.suspended else { return }
+            if shouldCheck {
                 s.mappingQueryFailed = queryFailed
                 if !queryFailed { s.mappingInstalled = !mappingMissing }
             } else {
@@ -384,7 +401,12 @@ final class HealthMonitor: @unchecked Sendable {
 
         // hidutil 残留/在位：运行中且 tap 存活 → 映射在用，做「在位校验」（缺失触发重装）；
         // 暂停中 → 映射有意卸载，既不是残留也不缺失，跳过；否则做「残留清理」。
-        if let rt = runtime, rt.suspended {
+        if let rt = runtime, rt.secureInput {
+            items.append(RepairItem(name: "安全输入保护", status: rt.mappingInstalled ? .info : .failed,
+                                    message: rt.mappingInstalled
+                                      ? "自定义控制已暂停，保护映射在位，退出安全输入后自动恢复"
+                                      : "保护映射未就绪，请暂用实体键盘，后台正在重试", guideURL: nil))
+        } else if let rt = runtime, rt.suspended {
             items.append(RepairItem(name: "hidutil 中转映射", status: .info,
                                     message: "遥控已暂停，映射已有意卸载，跳过检查", guideURL: nil))
         } else if let rt = runtime, rt.keysEnabled, rt.tapAlive {

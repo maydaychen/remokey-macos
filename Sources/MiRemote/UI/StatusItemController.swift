@@ -298,6 +298,7 @@ struct StatusPanelView: View {
     }
 
     private var statusLine: String {
+        if model.secureInputActive { return "安全输入保护 · 自定义控制已暂停" }
         if !model.connected { return "未连接 · 长按 主页+返回 配对" }
         if model.remoteSuspended { return "已连接 · 已暂停遥控" }
         var parts = ["已连接"]

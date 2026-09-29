@@ -415,6 +415,7 @@ final class KeyMapperApp: HIDEngineDelegate, MappingEngineDelegate {
 
     func hidLog(_ message: String) { if verbose { log("HID \(message)") } }
     func hidButton(_ event: ButtonEvent) {
+        guard !engine.isSecureInputActive else { return }
         if verbose { log("KEY \(event.key.rawValue) \(event.isDown ? "↓" : "↑")") }
         onButtonEvent?(event)
         if KeyLearningGate.shared.consume(event) { return }
@@ -467,6 +468,7 @@ final class IOHIDOnlyFilter: HIDEngineDelegate {
     init(_ target: KeyMapperApp) { self.target = target }
     func hidLog(_ message: String) { target.hidLog(message) }
     func hidButton(_ event: ButtonEvent) {
+        guard !target.engine.isSecureInputActive else { return }
         target.hidLog("IOHID读到 \(event.key.rawValue) \(event.isDown ? "↓" : "↑")")
         onRawButton?(event)
         if allowed.contains(event.key) { target.hidButton(event) }
@@ -621,8 +623,8 @@ final class AppServices {
             health.setKeysEnabled(true)
             km.onSeizeState = { [weak health] alive in health?.setTapAlive(alive) }
             // tap 与映射是两个独立健康源：映射在位状态由 TapEngine 的安装结果直接上报。
-            tap.onMappingState = { [weak health] installed in
-                health?.setMappingInstalled(installed)
+            tap.onMappingState = { [weak health] installed, secureInput in
+                health?.setMappingState(installed: installed, secureInput: secureInput)
             }
             health.reinstallMapping = { [weak tap] in
                 tap?.reinstallMapping(reason: "周期健康检查发现映射缺失")

@@ -333,6 +333,9 @@ struct KeyLearnSheet: View {
             model.services?.keyMapper?.engine.resetInputState(reason: "结束识别按键")
             KeyLearningGate.shared.setActive(false)
         }
+        .onChange(of: model.secureInputActive) { _, active in
+            if active { dismiss() }
+        }
         .onChange(of: model.lastPressedKey) { _, new in
             if let new, learned == nil { learned = new }
         }

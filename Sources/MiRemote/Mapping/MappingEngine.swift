@@ -127,6 +127,30 @@ final class MappingEngine: @unchecked Sendable {
     private let suspendedLock = OSAllocatedUnfairLock(initialState: false)
     /// 只读：遥控是否处于暂停态（UI toggle 显示用，任意线程可读）。
     var isSuspended: Bool { suspendedLock.withLock { $0 } }
+    private let secureInputLock = OSAllocatedUnfairLock(initialState: (active: false, generation: 0))
+    var isSecureInputActive: Bool { secureInputLock.withLock { $0.active } }
+
+    /// 系统保护与用户暂停各自保存。先关入口，再清层、宏、定时器和浮层捕获。
+    func setSecureInputActive(_ active: Bool) {
+        let generation = secureInputLock.withLock { state in
+            state.generation &+= 1
+            if active { state.active = true }
+            return state.generation
+        }
+        dispatch { [weak self] in
+            guard let self else { return }
+            MacroEngine.shared.cancel()
+            MouseMode.shared.deactivate()
+            self.lockedLayer = 0
+            self.invalidateLockedLayerIdleTimer()
+            self.overlayHandler = nil
+            self._resetInputState(active ? "安全输入开始" : "安全输入结束")
+            if active { self.mainDispatch { self.onEscapeHatch?() } }
+            self.secureInputLock.withLock {
+                if $0.generation == generation { $0.active = active }
+            }
+        }
+    }
     /// 暂停态变化钩子（引擎执行上下文回调；AppServices 接线：
     /// true → TapEngine 卸载 hidutil 映射（遥控键回系统原生）+ 健康检查豁免重装，
     /// false → 重装映射。接线期设置，之后只读。
@@ -306,7 +330,7 @@ final class MappingEngine: @unchecked Sendable {
     private func _handle(_ event: ButtonEvent) {
         if KeyLearningGate.shared.isActive { return }
         // 暂停态：遥控完全惰性——不进状态机、不追踪逃生、不喂浮层。
-        if suspendedLock.withLock({ $0 }) { return }
+        if isSuspended || isSecureInputActive { return }
         // 锁定控制模式中的每次遥控操作都延后空闲退出。
         if lockedLayer != 0 { restartLockedLayerIdleTimer() }
         // 全局逃生键跟踪必须在浮层捕获分支【之前】：浮层打开时事件不进状态机，
@@ -403,6 +427,7 @@ final class MappingEngine: @unchecked Sendable {
     }
 
     private func onEscapeTimer(_ token: Int) {
+        guard !isSecureInputActive else { return }
         guard !KeyLearningGate.shared.isActive else { return }
         guard escapeSeq == token else { return }   // 菜单键已松开/重按，逃生作废
         fireEscapeHatch()
@@ -434,6 +459,7 @@ final class MappingEngine: @unchecked Sendable {
     }
 
     private func onHoldTimer(_ key: RemoteKey, _ token: Int) {
+        guard !isSecureInputActive else { return }
         guard !KeyLearningGate.shared.isActive else { return }
         guard var st = states[key], st.seq == token, st.phase == .down, !st.holdFired else { return }
         st.holdFired = true
@@ -522,6 +548,7 @@ final class MappingEngine: @unchecked Sendable {
 
     /// 短按分发：层激活时优先 `layers["\(层)"]`，缺失退回 `tap`。
     private func fireTap(_ key: RemoteKey) {
+        guard !isSecureInputActive else { return }
         // 从 MiRemote 打开 Mission Control 后，Home/菜单的首要语义是退出该系统态。
         // 发 Esc 比再次 open Mission Control.app 可靠，并且只消费一次。
         if effectiveLayer == 0, (key == .menu || key == .home),
@@ -537,6 +564,7 @@ final class MappingEngine: @unchecked Sendable {
 
     /// 统一动作执行：层动作由引擎内部消化，其余交给 runner。
     private func perform(_ action: Action?, key: RemoteKey, isHold: Bool) {
+        guard !isSecureInputActive else { return }
         guard let action, action != .none else { return }
         onActionPerformed?(key, action)
         switch action {

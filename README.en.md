@@ -202,10 +202,17 @@ The Mac microphone mode only triggers the voice tool and uses the microphone sel
 on quit; if an abnormal exit leaves it behind, run
 `hidutil property --set '{"UserKeyMapping":[]}'` in a terminal to restore.
 
-**D-pad drops characters during Secure Input?** Known limitation: during password entry (Secure
-Event Input) the system bypasses `CGEventTap` but the `hidutil` mapping still applies, so the
-remote's D-pad may leak the relay key into the foreground (a real keyboard is unaffected). v1
-accepts this limitation.
+**What happens during password entry?** When Secure Event Input is detected, RemoKey switches
+to a device protection mapping: the D-pad, OK (Return), and volume keys retain native behavior;
+other custom keys are silenced. Back, custom shortcuts, and gestures pause, and pending macros,
+mouse mode, and control overlays are cleared. The ATVV voice path remains independent.
+Normal mappings return when secure input ends and the arrow, Return, and volume keys are
+released, unless you manually paused the remote. Holding these keys on a physical keyboard
+also delays restoration. The
+menu-bar health hint and health check show the protection state. Detection runs roughly every
+200 ms; detection and mapping changes are not atomic, so a brief transition window remains.
+If the protection mapping cannot be installed, RemoKey asks you to use a physical keyboard
+temporarily and retries automatically.
 
 ## Install (distribution build)
 

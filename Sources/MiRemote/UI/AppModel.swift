@@ -263,6 +263,7 @@ final class AppModel: ObservableObject {
     @Published var batteryPercent: Int?
     @Published var mouseModeActive = false
     @Published var healthState: HealthState = .healthy
+    @Published var secureInputActive = false
     var degraded: Bool { healthState != .healthy }
     var healthMessage: String {
         switch healthState {
