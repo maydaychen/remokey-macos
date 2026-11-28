@@ -6,15 +6,18 @@
 
 ## 0. 一次性准备
 
+> 仓库内不保存任何真实 Apple Developer 团队 ID 或钥匙串配置名；所有正式/开发签名与验收命令均需通过环境变量 `REMOKEY_TEAM_ID=<YOUR_TEAM_ID>` 传入。
+
 ### 0.1 检查证书
 
 ```bash
+export REMOKEY_TEAM_ID="<YOUR_TEAM_ID>"
 ./scripts/setup-signing.sh --distribution
 ```
 
 需要同时满足：
 
-- 团队 ID 为 `<YOUR_TEAM_ID>`。
+- 已通过 `REMOKEY_TEAM_ID` 指定团队 ID（10 位大写字母或数字，例如 `<YOUR_TEAM_ID>`）。
 - 钥匙串中存在带私钥的 `Developer ID Application` 身份。
 - Bundle ID 保持 `com.remokey.controller`。
 
@@ -44,15 +47,17 @@ xcrun notarytool store-credentials "<YOUR_NOTARY_PROFILE>" \
 ## 1. 本机开发包
 
 ```bash
+export REMOKEY_TEAM_ID="<YOUR_TEAM_ID>"
 ./scripts/setup-signing.sh
 ./scripts/package.sh
 ```
 
-默认使用团队 `<YOUR_TEAM_ID>` 的 `Apple Development` 身份，生成 `dist/RemoKey.app` 和带 `-development` 后缀的 ZIP。它用于本机开发与真机验收，不得作为公开 Release。
+默认使用 `REMOKEY_TEAM_ID` 指定团队的 `Apple Development` 身份，生成 `dist/RemoKey.app` 和带 `-development` 后缀的 ZIP。它用于本机开发与真机验收，不得作为公开 Release。
 
 ## 2. 正式签名、公证与验收
 
 ```bash
+export REMOKEY_TEAM_ID="<YOUR_TEAM_ID>"
 APP_VERSION="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' Resources/Info-app.plist)"
 BUILD_VERSION="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' Resources/Info-app.plist)"
 VER="v$APP_VERSION"
@@ -75,7 +80,7 @@ NOTARY_PROFILE="<YOUR_NOTARY_PROFILE>" ./scripts/notarize.sh
 
 ### 使用 ASC 完成公证
 
-完成 `./scripts/package.sh --distribution` 后，依次执行：
+确保已设置 `REMOKEY_TEAM_ID="<YOUR_TEAM_ID>"`，完成 `./scripts/package.sh --distribution` 后，依次执行：
 
 ```bash
 APP_VERSION="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' Resources/Info-app.plist)"

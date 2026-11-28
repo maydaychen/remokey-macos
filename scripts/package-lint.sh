@@ -6,7 +6,12 @@ cd "$(dirname "$0")/.."
 
 [ "$#" -eq 0 ] || { echo "用法：$0" >&2; exit 2; }
 
-TEAM_ID="${REMOKEY_TEAM_ID:-<YOUR_TEAM_ID>}"
+TEAM_ID="${REMOKEY_TEAM_ID:-}"
+if [[ ! "$TEAM_ID" =~ ^[A-Z0-9]{10}$ ]]; then
+    echo "❌ 缺少或无效的 REMOKEY_TEAM_ID（需为 10 位大写字母或数字）。" >&2
+    echo "   用法：REMOKEY_TEAM_ID=<YOUR_TEAM_ID> ./scripts/package-lint.sh" >&2
+    exit 1
+fi
 APP="dist/RemoKey.app"
 SHORT_VERSION="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' Resources/Info-app.plist)"
 BUILD_VERSION="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' Resources/Info-app.plist)"

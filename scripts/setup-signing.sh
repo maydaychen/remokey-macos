@@ -6,13 +6,19 @@
 
 set -euo pipefail
 
-TEAM_ID="${REMOKEY_TEAM_ID:-<YOUR_TEAM_ID>}"
+TEAM_ID="${REMOKEY_TEAM_ID:-}"
 REQUIRE_DISTRIBUTION=0
 [ "${1:-}" = "--distribution" ] && REQUIRE_DISTRIBUTION=1
 
 if [ "$#" -gt 1 ] || { [ "$#" -eq 1 ] && [ "${1:-}" != "--distribution" ]; }; then
     echo "用法：$0 [--distribution]" >&2
     exit 2
+fi
+
+if [[ ! "$TEAM_ID" =~ ^[A-Z0-9]{10}$ ]]; then
+    echo "❌ 缺少或无效的 REMOKEY_TEAM_ID（需为 10 位大写字母或数字）。" >&2
+    echo "   用法：REMOKEY_TEAM_ID=<YOUR_TEAM_ID> $0 [--distribution]" >&2
+    exit 1
 fi
 
 find_identity() {

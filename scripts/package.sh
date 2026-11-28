@@ -8,7 +8,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-TEAM_ID="${REMOKEY_TEAM_ID:-<YOUR_TEAM_ID>}"
+TEAM_ID="${REMOKEY_TEAM_ID:-}"
 BUNDLE_ID="com.remokey.controller"
 DIST="dist"
 APP="$DIST/RemoKey.app"
@@ -21,6 +21,12 @@ case "${1:-}" in
     *) echo "用法：$0 [--development|--distribution|--unsigned]" >&2; exit 2 ;;
 esac
 [ "$#" -le 1 ] || { echo "用法：$0 [--development|--distribution|--unsigned]" >&2; exit 2; }
+
+if [ "$MODE" != "unsigned" ] && [[ ! "$TEAM_ID" =~ ^[A-Z0-9]{10}$ ]]; then
+    echo "❌ 缺少或无效的 REMOKEY_TEAM_ID（需为 10 位大写字母或数字）。" >&2
+    echo "   用法：REMOKEY_TEAM_ID=<YOUR_TEAM_ID> $0 [--development|--distribution]" >&2
+    exit 1
+fi
 
 find_identity() {
     local prefix="$1"

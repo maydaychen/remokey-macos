@@ -4,7 +4,7 @@
 
 ## Harness 路由
 
-- 非平凡任务先读取本文件，再按需读取 `<LOCAL_HARNESS_AGENTS_MD>` 及其窄范围规则。
+- 非平凡任务先读取本文件，再按需结合本地 Harness 窄范围规则与 `.harness/verification.json` 执行。
 - Harness Profile 检测当前未识别出适用 Profile；本仓库是单根 Swift Package，不套用 iOS／SwiftUI／XcodeGen 规则。
 - `.harness/verification.json` 是验证配置权威源；现有 CI 仍以 `.github/workflows/ci.yml` 为权威，不因本地 Harness 初始化而改变。
 
@@ -52,7 +52,7 @@ python3 scripts/harness/verify.py --repo . --mode task
 - 进程退出必须清空本程序安装的 `hidutil` 映射，避免污染真实键盘。
 - 基础态方向键、返回键与 OK 键保护逻辑变更前，先核对 `MappingEngine`、提示条和内置 profile 的一致性。
 - 配置优先级保持为 CLI 标志、`config.json`、内置默认；默认配置语义变化时递增 `MappingConfig.currentVersion` 并补充迁移，不能改写用户自建 profile。
-- 涉及签名时保持固定 bundle id `com.remokey.controller`：本机开发包使用团队 `<YOUR_TEAM_ID>` 的 `Apple Development`，站外正式分发只接受同团队的 `Developer ID Application`、Hardened Runtime、安全时间戳与 Apple 公证票据；缺少任一条件不得静默回退自签名或 ad-hoc。旧 bundle id `com.miremote.controller` 仅用于偏好迁移，不得重新作为产物身份。
+- 涉及签名时保持固定 bundle id `com.remokey.controller`：通过环境变量 `REMOKEY_TEAM_ID` 指定签名团队（仓库内不硬编码真实团队 ID），本机开发包使用该团队的 `Apple Development`，站外正式分发只接受同团队的 `Developer ID Application`、Hardened Runtime、安全时间戳与 Apple 公证票据；缺少任一条件不得静默回退自签名或 ad-hoc。旧 bundle id `com.miremote.controller` 仅用于偏好迁移，不得重新作为产物身份。
 
 ## 文件规模治理
 

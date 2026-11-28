@@ -1,13 +1,13 @@
 #!/bin/bash
 # make-dmg.sh — 把 dist/RemoKey.app 组装成 DMG。
 #
-# 默认只接受团队 <YOUR_TEAM_ID> 的 Developer ID Application 正式签名。
+# 默认只接受通过 REMOKEY_TEAM_ID 指定团队的 Developer ID Application 正式签名。
 # --unsigned 仅用于 CI／开发预览，产物名带 -unsigned，不得对外分发。
 
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-TEAM_ID="${REMOKEY_TEAM_ID:-<YOUR_TEAM_ID>}"
+TEAM_ID="${REMOKEY_TEAM_ID:-}"
 DIST="dist"
 APP="$DIST/RemoKey.app"
 VOL_NAME="RemoKey"
@@ -19,6 +19,12 @@ case "${1:-}" in
     *) echo "用法：$0 [--unsigned]" >&2; exit 2 ;;
 esac
 [ "$#" -le 1 ] || { echo "用法：$0 [--unsigned]" >&2; exit 2; }
+
+if [ "$ALLOW_UNSIGNED" = "0" ] && [[ ! "$TEAM_ID" =~ ^[A-Z0-9]{10}$ ]]; then
+    echo "❌ 缺少或无效的 REMOKEY_TEAM_ID（需为 10 位大写字母或数字）。" >&2
+    echo "   用法：REMOKEY_TEAM_ID=<YOUR_TEAM_ID> $0" >&2
+    exit 1
+fi
 
 [ -d "$APP" ] || { echo "❌ 找不到 ${APP}，先运行 scripts/package.sh --distribution。" >&2; exit 1; }
 

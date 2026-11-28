@@ -7,12 +7,18 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-TEAM_ID="${REMOKEY_TEAM_ID:-<YOUR_TEAM_ID>}"
+TEAM_ID="${REMOKEY_TEAM_ID:-}"
 NOTARY_PROFILE="${NOTARY_PROFILE:-}"
 APP="dist/RemoKey.app"
 SHORT_VERSION="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' Resources/Info-app.plist)"
 ZIP="dist/RemoKey-$SHORT_VERSION.zip"
 DMG="dist/RemoKey-$SHORT_VERSION.dmg"
+
+if [[ ! "$TEAM_ID" =~ ^[A-Z0-9]{10}$ ]]; then
+    echo "❌ 缺少或无效的 REMOKEY_TEAM_ID（需为 10 位大写字母或数字）。" >&2
+    echo "   用法：REMOKEY_TEAM_ID=<YOUR_TEAM_ID> NOTARY_PROFILE=<配置名> ./scripts/notarize.sh" >&2
+    exit 1
+fi
 
 if [ -z "$NOTARY_PROFILE" ]; then
     echo "❌ 缺少 NOTARY_PROFILE。" >&2
