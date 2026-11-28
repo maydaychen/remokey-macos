@@ -144,8 +144,10 @@ Codex CLI、Claude Code、Gemini CLI、aider、opencode 可使用通用 App 控�
 
 ### 使用分发包
 
-1. 从 [Releases](https://github.com/maydaychen/remokey-macos/releases) 获取 `.dmg` 或 `.zip`，把 `RemoKey.app` 放入“应用程序”。
-2. 使用 Apple Developer ID 签名并完成公证的正式版本可直接双击启动。历史预览包仍可能被 Gatekeeper 拦截；正式包如果出现同类提示，请不要绕过安全检查，改从 Releases 重新下载。
+1. 从 [Releases](https://github.com/maydaychen/remokey-macos/releases) 下载 `.dmg`（或 `.zip`），建议先对照 `SHA256SUMS.txt` 校验哈希，再将 `RemoKey.app` 放入「应用程序」。
+2. 公开 Release 采用**匿名开源构建**（`RemoKey.app` 为纯本地 ad-hoc 签名、`TeamIdentifier=not set`，不含 Developer ID 实名证书与 Apple 公证，外层 `.dmg` 不签名）。首次打开时 macOS 会弹出未验证提示：
+   - **推荐（图形界面）**：点击弹窗「完成」，打开 **系统设置 -> 隐私与安全性**，滑到底部点击 **「仍要打开」** 即可。
+   - **备选（终端，请先核对 `SHA256SUMS.txt`）**：执行一次 `xattr -d com.apple.quarantine /Applications/RemoKey.app` 后再打开。
 3. 按向导授予蓝牙、输入监控和辅助功能权限，修改权限后按提示退出并重新打开。
 4. 长按遥控器“主页＋返回”约 3 秒，指示灯闪烁后在 macOS 蓝牙设置中完成配对。
 5. 如需遥控器语音，安装 BlackHole 2ch，然后在“语音”页先播放一秒测试音。
@@ -170,7 +172,7 @@ Codex CLI、Claude Code、Gemini CLI、aider、opencode 可使用通用 App 控�
 ./scripts/package.sh         # Apple Development 签名，产物带 -development
 ```
 
-正式站外分发使用 `Developer ID Application + Hardened Runtime + 安全时间戳 + Apple 公证`，完整命令见 [RELEASE-STEPS.md](RELEASE-STEPS.md)。缺少官方证书或公证票据时流程会明确失败，不会静默降级为自签名或 ad-hoc。
+公开 Release 默认使用 `--anonymous` 匿名开源打包验收链路（纯 ad-hoc 签名 + 未签名外层 `.dmg` + 二进制隐私扫描）；如需用自有 Apple Developer 证书签发公证包，完整命令见 [RELEASE-STEPS.md](RELEASE-STEPS.md)。缺少显式 `REMOKEY_TEAM_ID` 或官方证书时，官方签名流程会明确失败，不会静默混用身份。
 
 ## 默认键位
 
@@ -254,7 +256,7 @@ CLI 标志 > config.json > 内置默认
 <details>
 <summary><strong>升级后按键没有反应？</strong></summary>
 
-Bundle ID 或签名身份变化时，macOS 可能要求重新授予输入监控与辅助功能权限。正式版本保持固定 Bundle ID 与 Developer ID 身份；如果权限仍异常，请在对应设置中移除旧条目、重新添加遥键，再完全退出并重开。用户按键配置不会因此丢失。
+Bundle ID 或签名身份变化时，macOS 可能要求重新授予输入监控与辅助功能权限；匿名 ad-hoc 构建升级后也可能触发系统重新核对权限。如果权限异常，请在对应设置中移除旧条目、重新添加遥键，再完全退出并重开。用户按键配置不会因此丢失。
 
 </details>
 

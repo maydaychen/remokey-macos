@@ -22,7 +22,8 @@
 
 ## 最近完成
 
-- 2026-11-28 21:26：完成 `main` 分支全量历史与 `v0.2.0`／`v0.2.1` 标签隐私清洗（使用 `git-filter-repo` 替换历史中的团队 ID、本机 Harness 路径与示例钥匙串配置名，并清理本地旧标签引用、`refs/codex/` 隐藏引用及不可达对象）；上游祖先提交与已发布 Release 二进制资产保持不变。
+- 2026-11-29 00:01：公开 Release 切换匿名非正式签名规范并替换历史分发包：`AGENTS.md`、`DESIGN.md`、`RELEASE-STEPS.md`、`README.md` 与 `README.en.md` 将公开分发默认切换为 `--anonymous` 匿名开源构建；`scripts/{package,make-dmg,package-lint}.sh` 新增 `--anonymous` 模式（`RemoKey.app` 纯 ad-hoc 签名、`TeamIdentifier=not set`、无实名证书与 Hardened Runtime、外层 `.dmg` 不签名，并内建零路径／零调试段二进制审计）；从 `v0.2.0`（`arm64`）与 `v0.2.1`（Universal）源码重新构建匿名安装包，完成替换上传 `GitHub Releases`（附 `SHA256SUMS.txt` 与首次打开放行说明）。
+- 2026-11-28 21:26：完成 `main` 分支全量历史与 `v0.2.0`／`v0.2.1` 标签隐私清洗（使用 `git-filter-repo` 替换历史中的团队 ID、本机 Harness 路径与示例钥匙串配置名，并清理本地旧标签引用、`refs/codex/` 隐藏引用及不可达对象）；上游祖先提交与原仓库结构保持不变。
 - 2026-11-28 20:00：工作树隐私脱敏与外部化签名配置：移除 `AGENTS.md`、`DESIGN.md`、`RELEASE-STEPS.md` 及 `scripts/{setup-signing,package,make-dmg,notarize,package-lint}.sh` 中的硬编码 Apple Developer 团队 ID、本机 Harness 路径与示例钥匙串配置名；签名／打包／公证／验收脚本统一要求通过 `REMOKEY_TEAM_ID` 传入 10 位团队 ID，同时保持 `--unsigned` CI 预览链路零环境变量运行。
 - 2026-11-28 15:47：设置窗口样式统一：`DESIGN.md` §6.3 与 `TESTPLAN.md` 同步为 `860×560`；新增自适应语义 `Theme` 令牌，统一 `.themeCard()`、`SheetHeader` 与 `SheetCloseButton`；侧栏固定 `240 pt`，支持 `⌘1`–`⌘5`、方向键、VoiceOver 选中态及左上角 `sidebar.left` 按钮；移除 `MappingPage` 装饰彩虹色与并排临界跳变，统一页面状态语义色，`ProfilePage` 详情弹窗改为弹性尺寸。
 - 2026-10-25 15:01：收敛重复构建、安装与发布流水，移除签名身份及本机记录，保留每项修复的安装／分发状态与真机缺口；本次仅修改路线图。
@@ -36,6 +37,7 @@
 
 ## 最近验证
 
+- 2026-11-29 00:01：`v0.2.0`（`arm64`）与 `v0.2.1`（Universal）匿名重建各自通过 `--self-test`、`check_binary_privacy.py`、`privacy_scan.py`（`.app`、ZIP 往返、DMG 挂载及 `README.txt`）、ad-hoc／未签名 DMG 签名断言，以及 GitHub 远端资产 digest 核对；当前工作树在隔离目录通过 `--anonymous` 端到端打包与 17 项 `package-lint.sh --anonymous` 验收，`bash -n scripts/*.sh`、109 个受跟踪文本文件隐私扫描、`./build.sh`、`--self-test` 与 Harness task 门禁全部通过（未重跑真机硬件或 Intel 运行时验收）。
 - 2026-11-28 21:26：历史重写后执行全历史（`--all`）与全部标签零敏感词复检、109 个受跟踪文本文件隐私扫描、`bash -n scripts/*.sh`、Universal 构建（`./build.sh`）、`--self-test` 与 Harness task 门禁；正式签名公证包与真机硬件链路未重跑。
 - 2026-11-28 20:08：`bash -n scripts/*.sh`、6 项 `REMOKEY_TEAM_ID` 缺省/非法快速失败回归、隔离目录 `--unsigned` ZIP／DMG 打包、109 个受跟踪文本文件隐私扫描（0 命中）、Universal 构建（`./build.sh`）、`--self-test` 与 Harness task 门禁全部通过；未重跑正式签名公证或真机硬件链路。
 - 2026-11-28 15:47：样式统一改动的 `./build.sh`（Universal 双架构）、`.build/miremote --self-test`（含 `Theme.selfCheck()`）及 Harness task 验证通过；GUI 交互、键盘导航、VoiceOver 与真实硬件链路待按 `TESTPLAN.md`／`FIELD-TEST.md` 人工验收，未安装或分发。

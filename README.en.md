@@ -183,11 +183,10 @@ _(voice-typing demo GIF to come)_
 
 ## FAQ
 
-**Keys stopped working after an upgrade?** Official releases keep a stable bundle identifier and
-Developer ID identity, but macOS can still require permission repair after an identity change or
-a previous preview build. In System Settings → Privacy & Security → Input Monitoring /
-Accessibility, remove RemoKey and add it again, then quit and relaunch. Key settings are stored
-separately and are preserved.
+**Keys stopped working after an upgrade?** Changing the bundle identifier or signing identity, or
+upgrading an anonymous ad-hoc open-source build, can cause macOS to ask for permission repair. In
+System Settings → Privacy & Security → Input Monitoring / Accessibility, remove RemoKey and add it
+again, then quit and relaunch. Key settings are stored separately and are preserved.
 
 **Why does voice need BlackHole?** The remote mic's audio is first decoded to PCM, which needs a
 virtual audio device to feed the IME as a microphone. After installing
@@ -220,15 +219,21 @@ Requires macOS 14 or later. Starting with 0.2.1, distribution packages are Unive
 
 If someone hands you a `.dmg` or `.zip`:
 
-1. Open the DMG and drag `RemoKey.app` into Applications; or unzip and drag it in.
-2. A formal release signed with Apple Developer ID and notarized can be launched normally. Older
-   preview packages may still be blocked. If Gatekeeper cannot verify a formal release, do not
-   bypass the warning; download it from Releases again.
+1. Open the DMG and drag `RemoKey.app` into Applications (or unzip `.zip` and drag it in), and
+   verify `SHA256SUMS.txt` when downloading from GitHub Releases.
+2. Public releases use **anonymous open-source builds**: `RemoKey.app` is locally ad-hoc signed
+   (`Signature=adhoc`, `TeamIdentifier=not set`, no Developer ID certificate or Apple notarization),
+   and the outer `.dmg` container is unsigned. On first launch, macOS warns that the app is not
+   notarized:
+   - **Recommended (System Settings)**: Click **Done**, open **System Settings -> Privacy & Security**,
+     scroll down, and click **Open Anyway**.
+   - **Alternative (Terminal, after verifying `SHA256SUMS.txt`)**: Run
+     `xattr -d com.apple.quarantine /Applications/RemoKey.app` once before opening.
 3. Grant the three permissions in the wizard — Bluetooth / Input Monitoring / Accessibility. If a
    change doesn't take effect, quit and relaunch once (note: clicking the red window button only
    closes the window, not the app — choose Quit from the menu-bar icon, then relaunch).
-4. An upgrade with the same bundle identifier and Developer ID should retain its identity. If a
-   permission is not retained, use the repair steps in the FAQ above.
+4. Upgrading an ad-hoc build may require re-approving permissions in System Settings; see the FAQ
+   above if keys or access stop working (your configuration is preserved).
 5. Remote won't connect: hold **Home + Back for 3s** until the indicator blinks to enter pairing,
    then connect it in System Bluetooth; don't run Xiaomi's official "Remote Assistant" at the same
    time (it grabs the device).
@@ -249,8 +254,8 @@ This is the v0.1.0 public preview; the core voice pipeline and key engine are pr
 hardware. What's next:
 
 - **Homebrew cask distribution** — one-line `brew install --cask`, no more right-click-to-open.
-- **Release automation** — move the local Developer ID and notarization flow into protected CI
-  after certificate and Notary credentials are configured securely.
+- **Custom signed distribution** — optional `--distribution` and notarization scripts exist for
+  maintainers who supply their own `REMOKEY_TEAM_ID` and Notary credentials.
 - **Key self-learning** — a "press a key to identify it" flow in the UI so the usage table adapts
   to different firmware from measured reports.
 - **More built-in presets** — profiles for video / meetings / reading, open to community PRs.

@@ -52,7 +52,7 @@ python3 scripts/harness/verify.py --repo . --mode task
 - 进程退出必须清空本程序安装的 `hidutil` 映射，避免污染真实键盘。
 - 基础态方向键、返回键与 OK 键保护逻辑变更前，先核对 `MappingEngine`、提示条和内置 profile 的一致性。
 - 配置优先级保持为 CLI 标志、`config.json`、内置默认；默认配置语义变化时递增 `MappingConfig.currentVersion` 并补充迁移，不能改写用户自建 profile。
-- 涉及签名时保持固定 bundle id `com.remokey.controller`：通过环境变量 `REMOKEY_TEAM_ID` 指定签名团队（仓库内不硬编码真实团队 ID），本机开发包使用该团队的 `Apple Development`，站外正式分发只接受同团队的 `Developer ID Application`、Hardened Runtime、安全时间戳与 Apple 公证票据；缺少任一条件不得静默回退自签名或 ad-hoc。旧 bundle id `com.miremote.controller` 仅用于偏好迁移，不得重新作为产物身份。
+- 涉及签名时保持固定 bundle id `com.remokey.controller`：公开开源站外分发默认使用 `--anonymous` 匿名 ad-hoc 签名链路（`Signature=adhoc`、`TeamIdentifier=not set`、不启用 Hardened Runtime、外层 `.dmg` 不签名，且二进制与打包目录必须通过零路径／零个人标识隐私检查）；`--development` 与 `--distribution` 仅作为显式传入 `REMOKEY_TEAM_ID` 时的可选 Apple 官方签名模式，不静默混用。旧 bundle id `com.miremote.controller` 仅用于偏好迁移，不得重新作为产物身份。
 
 ## 文件规模治理
 

@@ -355,8 +355,8 @@ toggle 进入：方向键=光标移动（按住匀加速：初速 4px/tick → 1
 ## 8. 构建、打包与分发
 
 - **构建**：统一使用 `./build.sh` 直编并嵌入 CLI 所需 Info.plist；不要替换为 `swift build`。
-- **打包**：脚本组装 `.app`（Contents/Info.plist + MacOS/二进制 + Resources/默认配置·图标）。开发包用团队 Apple Development 身份；正式包用 Developer ID Application。Info.plist 关键项：`NSBluetoothAlwaysUsageDescription`、`LSUIElement` 不设（用动态 activation policy）、`LSMinimumSystemVersion 14.0`。
-- **站外分发**：正式 ZIP／DMG 必须使用通过 `REMOKEY_TEAM_ID` 指定团队的 Developer ID Application 签名，启用 Hardened Runtime 和安全时间戳，并在发布前完成 Apple 公证与 stapling；自签名、Apple Development 和 ad-hoc 产物仅限开发验证，不得公开分发。
+- **打包**：脚本组装 `.app`（Contents/Info.plist + MacOS/二进制 + Resources/默认配置·图标）。公开开源分发默认使用匿名 `--anonymous` 模式（`Signature=adhoc`、`TeamIdentifier=not set`、不启用 Hardened Runtime）；可选按 `REMOKEY_TEAM_ID` 使用 Apple Development 或 Developer ID Application。Info.plist 关键项：`NSBluetoothAlwaysUsageDescription`、`LSUIElement` 不设（用动态 activation policy）、`LSMinimumSystemVersion 14.0`。
+- **站外分发**：公开 GitHub Releases 默认采用匿名开源构建（`.app` 纯 ad-hoc、外层 `.dmg` 不签名、零本机路径／个人标识，并附 `SHA256SUMS.txt`）；若个人或团队需使用自有 Developer ID 分发，可通过 `--distribution` + Hardened Runtime + 安全时间戳 + Apple 公证与 stapling 完成。`--unsigned` 与 `--development` 仅限 CI 预览／本机开发，不得作为公开 Release。
 
 ---
 

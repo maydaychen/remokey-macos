@@ -2,6 +2,7 @@
 # package.sh — 组装并签名 RemoKey.app，产出 zip。
 #
 # 默认：Apple Development 开发签名，产物名带 -development，仅用于本机开发／真机验收。
+# --anonymous：匿名开源构建，纯本地 ad-hoc 签名（无团队 ID / 无个人证书），供公开 Release。
 # --distribution：Developer ID Application + Hardened Runtime + 安全时间戳，供公证与分发。
 # --unsigned：ad-hoc 预览包，产物名带 -unsigned，不得对外分发。
 
@@ -16,13 +17,14 @@ MODE="development"
 
 case "${1:-}" in
     ""|--development) MODE="development" ;;
+    --anonymous) MODE="anonymous" ;;
     --distribution) MODE="distribution" ;;
     --unsigned) MODE="unsigned" ;;
-    *) echo "用法：$0 [--development|--distribution|--unsigned]" >&2; exit 2 ;;
+    *) echo "用法：$0 [--development|--anonymous|--distribution|--unsigned]" >&2; exit 2 ;;
 esac
-[ "$#" -le 1 ] || { echo "用法：$0 [--development|--distribution|--unsigned]" >&2; exit 2; }
+[ "$#" -le 1 ] || { echo "用法：$0 [--development|--anonymous|--distribution|--unsigned]" >&2; exit 2; }
 
-if [ "$MODE" != "unsigned" ] && [[ ! "$TEAM_ID" =~ ^[A-Z0-9]{10}$ ]]; then
+if [ "$MODE" != "unsigned" ] && [ "$MODE" != "anonymous" ] && [[ ! "$TEAM_ID" =~ ^[A-Z0-9]{10}$ ]]; then
     echo "❌ 缺少或无效的 REMOKEY_TEAM_ID（需为 10 位大写字母或数字）。" >&2
     echo "   用法：REMOKEY_TEAM_ID=<YOUR_TEAM_ID> $0 [--development|--distribution]" >&2
     exit 1
@@ -56,7 +58,7 @@ elif [ "$MODE" = "distribution" ]; then
     SIGNING_IDENTITY="${SIGNING_IDENTITY_OVERRIDE:-$(find_identity "Developer ID Application:" || true)}"
 fi
 
-if [ "$MODE" != "unsigned" ] && [ -z "$SIGNING_IDENTITY" ]; then
+if [ "$MODE" != "unsigned" ] && [ "$MODE" != "anonymous" ] && [ -z "$SIGNING_IDENTITY" ]; then
     if [ "$MODE" = "distribution" ]; then
         echo "❌ 找不到团队 $TEAM_ID 的 Developer ID Application 身份。" >&2
         echo "   正式分发绝不回退到 Apple Development、自签名或 ad-hoc。" >&2
@@ -84,17 +86,22 @@ plutil -lint "$APP/Contents/Info.plist" >/dev/null
 
 cp .build/miremote "$APP/Contents/MacOS/miremote"
 chmod +x "$APP/Contents/MacOS/miremote"
-cp Resources/AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"
-cp -R Resources/en.lproj Resources/zh-Hans.lproj "$APP/Contents/Resources/"
+ditto --norsrc --noextattr Resources/AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"
+ditto --norsrc --noextattr Resources/en.lproj "$APP/Contents/Resources/en.lproj"
+ditto --norsrc --noextattr Resources/zh-Hans.lproj "$APP/Contents/Resources/zh-Hans.lproj"
 
 if [ -f "Resources/default-config.json" ]; then
-    cp Resources/default-config.json "$APP/Contents/Resources/"
+    ditto --norsrc --noextattr Resources/default-config.json "$APP/Contents/Resources/default-config.json"
 fi
 
 find "$APP" -name '._*' -delete 2>/dev/null || true
+xattr -cr "$APP" 2>/dev/null || true
 
 if [ "$MODE" = "unsigned" ]; then
     echo "⚠️  ad-hoc 签名：仅供 CI／预览，不得分发"
+    codesign --force --identifier "$BUNDLE_ID" --sign - "$APP"
+elif [ "$MODE" = "anonymous" ]; then
+    echo "-- 匿名开源 ad-hoc 签名（无团队 ID / 无证书 / 无 Hardened Runtime）"
     codesign --force --identifier "$BUNDLE_ID" --sign - "$APP"
 elif [ "$MODE" = "development" ]; then
     echo "-- Apple Development 签名：$SIGNING_IDENTITY"
@@ -117,7 +124,16 @@ fi
 codesign --verify --deep --strict --verbose=2 "$APP"
 
 SIGNATURE_DETAILS="$(codesign -d --verbose=4 "$APP" 2>&1)"
-if [ "$MODE" = "development" ]; then
+if [ "$MODE" = "anonymous" ]; then
+    echo "$SIGNATURE_DETAILS" | grep -q '^Signature=adhoc$' \
+        || { echo "❌ 匿名包不是 ad-hoc 签名。" >&2; exit 1; }
+    echo "$SIGNATURE_DETAILS" | grep -q '^TeamIdentifier=not set$' \
+        || { echo "❌ 匿名包不得包含 TeamIdentifier。" >&2; exit 1; }
+    ! echo "$SIGNATURE_DETAILS" | grep -q '^Authority=' \
+        || { echo "❌ 匿名包不得包含证书身份 Authority。" >&2; exit 1; }
+    ! echo "$SIGNATURE_DETAILS" | grep -q '^Runtime Version=' \
+        || { echo "❌ 匿名 ad-hoc 包不得启用 Hardened Runtime。" >&2; exit 1; }
+elif [ "$MODE" = "development" ]; then
     echo "$SIGNATURE_DETAILS" | grep -q '^Authority=Apple Development:' \
         || { echo "❌ 签名身份不是 Apple Development。" >&2; exit 1; }
     echo "$SIGNATURE_DETAILS" | grep -q "^TeamIdentifier=${TEAM_ID}$" \
@@ -135,6 +151,7 @@ fi
 
 SUFFIX="-development"
 [ "$MODE" = "distribution" ] && SUFFIX=""
+[ "$MODE" = "anonymous" ] && SUFFIX=""
 [ "$MODE" = "unsigned" ] && SUFFIX="-unsigned"
 ZIP="$DIST/RemoKey-$SHORT_VERSION$SUFFIX.zip"
 rm -f "$ZIP"
@@ -144,4 +161,6 @@ echo "✅ 完成: $APP"
 echo "✅ 压缩包: $ZIP"
 if [ "$MODE" = "distribution" ]; then
     echo "➡️  下一步：NOTARY_PROFILE=<钥匙串配置名> ./scripts/notarize.sh"
+elif [ "$MODE" = "anonymous" ]; then
+    echo "➡️  下一步：./scripts/make-dmg.sh --anonymous"
 fi
