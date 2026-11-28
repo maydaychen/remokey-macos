@@ -28,30 +28,22 @@ struct HealthCheckSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            HStack {
-                Text("一键体检与修复").font(.headline)
-                Spacer()
-                Button { dismiss() } label: {
-                    Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary)
-                }
-                .buttonStyle(.plain)
-                .keyboardShortcut(.cancelAction)
-            }
+            SheetHeader(title: "一键体检与修复") { dismiss() }
 
             // 总结横幅
             if checked {
                 if problems == 0 {
                     Label("全部正常", systemImage: "checkmark.seal.fill")
-                        .font(.callout).foregroundStyle(.green)
+                        .font(.callout).foregroundStyle(Theme.primary)
                 } else {
                     Label("发现 \(problems) 个问题，按右侧按钮逐项处理", systemImage: "exclamationmark.triangle.fill")
-                        .font(.callout).foregroundStyle(.orange)
+                        .font(.callout).foregroundStyle(Theme.warning)
                 }
             }
 
             VStack(spacing: 0) {
                 ForEach(Array(items.enumerated()), id: \.element.id) { idx, item in
-                    if idx != 0 { Divider().padding(.leading, 36) }
+                    if idx != 0 { Rectangle().fill(Theme.cardBorder).frame(height: 1).padding(.leading, 36) }
                     HStack(spacing: 10) {
                         stateIcon(item.state)
                         VStack(alignment: .leading, spacing: 1) {
@@ -69,9 +61,7 @@ struct HealthCheckSheet: View {
                     .padding(.vertical, 8)
                 }
             }
-            .background(Color(nsColor: .controlBackgroundColor))
-            .clipShape(RoundedRectangle(cornerRadius: Radius.card))
-            .overlay(RoundedRectangle(cornerRadius: Radius.card).stroke(Color(nsColor: .separatorColor), lineWidth: 1))
+            .themeCard()
 
             HStack {
                 Button("重新体检") { runChecks() }
@@ -97,9 +87,9 @@ struct HealthCheckSheet: View {
     private func stateIcon(_ s: ItemState) -> some View {
         switch s {
         case .checking: ProgressView().controlSize(.small).frame(width: 20)
-        case .ok:   Image(systemName: "checkmark.circle.fill").foregroundStyle(.green).frame(width: 20)
-        case .bad:  Image(systemName: "xmark.circle.fill").foregroundStyle(.red).frame(width: 20)
-        case .warn: Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.yellow).frame(width: 20)
+        case .ok:   Image(systemName: "checkmark.circle.fill").foregroundStyle(Theme.primary).frame(width: 20)
+        case .bad:  Image(systemName: "xmark.circle.fill").foregroundStyle(Theme.error).frame(width: 20)
+        case .warn: Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Theme.warning).frame(width: 20)
         }
     }
 

@@ -316,6 +316,28 @@ toggle 进入：方向键=光标移动（按住匀加速：初速 4px/tick → 1
 4. **通用页**：阈值调节、开机自启（SMAppService）、菜单栏图标开关、提示音开关。
 5. **引导流程**（首次启动自动进入，之后可从设置重进）见 §7。
 
+### 6.3 视觉规范与令牌
+
+`UI/DesignSystem.swift` 的 `Theme` 是设置窗口与各 Sheet 的唯一颜色来源，令牌经 `NSColor(name:dynamicProvider:)` 按 `.darkAqua`／`.aqua` 自适应，`--self-test` 校验每个令牌在两种外观下的取值。
+
+| 令牌 | 用途 |
+|---|---|
+| `surface` | 窗口与页面正文底色 |
+| `surfaceCard` | 分组卡片、侧栏底色 |
+| `surfaceElevated` | 次级容器、徽标、遥控器示意区、悬停态 |
+| `cardBorder` | 卡片 1 pt 细描边与行分隔线 |
+| `primary`／`onPrimary` | 主操作、选中态、成功／已授权／已保存，及其上的前景 |
+| `warning` | 待注意、可继续但需处理 |
+| `error` | 失败、未授权、危险操作 |
+| `secondary` | 次要图标、待定状态、关闭按钮 |
+
+- 页面状态色只用上表语义令牌，不再直接写 `.green`／`.orange`／`.yellow`／`.red`；按键编辑行图标统一用 `secondary`，不按行配彩色。根视图施加 `.tint(Theme.primary)`。
+- 不使用左侧竖条装饰边框；强调靠底色、细描边和图标。
+- 例外：菜单栏图标保留 §3.1「状态反馈铁律」要求的模式变色；遥控器示意图的机身与键帽保留实物颜色，仅选中高亮跟随 `primary`；全屏浮层沿用 HUD 材质体系。
+- 侧栏固定 `240 pt`，底色 `surfaceCard`，由原生分栏边界衔接 `surface` 正文。导航项为自绘圆角按钮，选中为 `primary` 底，支持 `⌘1`–`⌘5` 与上下方向键切换，保留 VoiceOver 选中特征。唯一的侧栏显隐按钮（`sidebar.left`）位于工具栏左侧导航位。
+- 可关闭 Sheet 统一使用 `SheetHeader`／`SheetCloseButton`：右上角 `xmark.circle.fill`、`secondary` 色、Esc 触发关闭。录制快捷键期间 Esc 被录入，此时只能点关闭按钮。
+- 主窗口最小尺寸 `860 × 560`，初始 `920 × 640`。最小宽度扣除 `240 pt` 侧栏与左右各 `24 pt` 留白后正文宽 `572 pt`，大于按键映射页并排布局的理想宽度 `540 pt`，避免 `ViewThatFits` 在临界宽度来回切换横纵布局。
+
 ---
 
 ## 7. 首次启动引导与环境自动配置

@@ -179,19 +179,19 @@ struct RemoteDiagram: View {
                 for dir in [RemoteKey.up, .right, .down, .left] {
                     let hi = highlighted(dir)
                     if hi, let sector = G.sectorPath(dir) {
-                        ctx.fill(sector, with: .color(Color.accentColor.opacity(0.18)))
+                        ctx.fill(sector, with: .color(Theme.primary.opacity(0.18)))
                     }
                     if let dot = G.sectorDot[dir] {
                         let dotPath = Path(ellipseIn: CGRect(x: dot.x - 3, y: dot.y - 3, width: 6, height: 6))
-                        ctx.fill(dotPath, with: .color(hi ? Color.accentColor : Color(white: 0.43)))
+                        ctx.fill(dotPath, with: .color(hi ? Theme.primary : Color(white: 0.43)))
                     }
                     if hi, let (start, end) = G.sectorAngles(dir) {
                         var arc = Path()
                         arc.addArc(center: G.ringCenter, radius: G.ringOuter - 1.5,
                                    startAngle: .degrees(start + 4), endAngle: .degrees(end - 4), clockwise: false)
                         var glow = ctx
-                        glow.addFilter(.shadow(color: Color.accentColor.opacity(0.6), radius: 4))
-                        glow.stroke(arc, with: .color(Color.accentColor), lineWidth: 2)
+                        glow.addFilter(.shadow(color: Theme.primary.opacity(0.6), radius: 4))
+                        glow.stroke(arc, with: .color(Theme.primary), lineWidth: 2)
                     }
                 }
 
@@ -201,10 +201,10 @@ struct RemoteDiagram: View {
                 let ok = Path(ellipseIn: okRect)
                 ctx.fill(ok, with: .color(.black))
                 if highlighted(.ok) {
-                    ctx.fill(ok, with: .color(Color.accentColor.opacity(0.22)))
+                    ctx.fill(ok, with: .color(Theme.primary.opacity(0.22)))
                     var glow = ctx
-                    glow.addFilter(.shadow(color: Color.accentColor.opacity(0.6), radius: 4))
-                    glow.stroke(ok, with: .color(Color.accentColor), lineWidth: 2)
+                    glow.addFilter(.shadow(color: Theme.primary.opacity(0.6), radius: 4))
+                    glow.stroke(ok, with: .color(Theme.primary), lineWidth: 2)
                 } else {
                     ctx.stroke(ok, with: .color(Color(white: 0.3)), lineWidth: 1)
                 }
@@ -215,10 +215,10 @@ struct RemoteDiagram: View {
                     let path = Path(ellipseIn: rect)
                     ctx.fill(path, with: .color(keyFace))
                     if highlighted(key) {
-                        ctx.fill(path, with: .color(Color.accentColor.opacity(0.22)))
+                        ctx.fill(path, with: .color(Theme.primary.opacity(0.22)))
                         var glow = ctx
-                        glow.addFilter(.shadow(color: Color.accentColor.opacity(0.6), radius: 4))
-                        glow.stroke(path, with: .color(Color.accentColor), lineWidth: 2)
+                        glow.addFilter(.shadow(color: Theme.primary.opacity(0.6), radius: 4))
+                        glow.stroke(path, with: .color(Theme.primary), lineWidth: 2)
                     }
                 }
 
@@ -237,10 +237,10 @@ struct RemoteDiagram: View {
                             : partialCapsule(half, roundTop: false)
                         var fillHalf = corners
                         fillHalf.closeSubpath()
-                        ctx.fill(fillHalf, with: .color(Color.accentColor.opacity(0.22)))
+                        ctx.fill(fillHalf, with: .color(Theme.primary.opacity(0.22)))
                         var glow = ctx
-                        glow.addFilter(.shadow(color: Color.accentColor.opacity(0.6), radius: 4))
-                        glow.stroke(corners, with: .color(Color.accentColor), lineWidth: 2)
+                        glow.addFilter(.shadow(color: Theme.primary.opacity(0.6), radius: 4))
+                        glow.stroke(corners, with: .color(Theme.primary), lineWidth: 2)
                     }
                 }
 
@@ -254,7 +254,7 @@ struct RemoteDiagram: View {
 
                 // 连接状态
                 let dot = Path(ellipseIn: CGRect(x: 90 - 26 - 3, y: 463, width: 6, height: 6))
-                ctx.fill(dot, with: .color(connected ? Color.accentColor : Color(white: 0.6)))
+                ctx.fill(dot, with: .color(connected ? Theme.primary : Color(white: 0.6)))
                 ctx.draw(Text(connected ? "已连接" : "未连接").font(.system(size: 9)).foregroundStyle(.secondary),
                          at: CGPoint(x: 90 + 8, y: 466))
             }

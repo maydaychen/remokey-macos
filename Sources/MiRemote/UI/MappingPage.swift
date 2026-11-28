@@ -10,20 +10,18 @@ struct SettingsGroup<Content: View>: View {
         VStack(alignment: .leading, spacing: 6) {
             Text(title)
                 .font(.subheadline.weight(.semibold))
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Theme.secondary)
                 .padding(.leading, 4)
             VStack(spacing: 0) { content }
-                .background(Color(nsColor: .controlBackgroundColor))
-                .clipShape(RoundedRectangle(cornerRadius: Radius.card))
-                .overlay(RoundedRectangle(cornerRadius: Radius.card)
-                    .stroke(Color(nsColor: .separatorColor).opacity(0.6), lineWidth: 1))
+                .clipShape(RoundedRectangle(cornerRadius: Radius.card, style: .continuous))
+                .themeCard()
         }
     }
 }
 
 struct SettingsRow<Trailing: View>: View {
     var icon: String
-    var iconColor: Color = .accentColor
+    var iconColor: Color = Theme.primary
     var title: String
     var subtitle: String?
     @ViewBuilder var trailing: Trailing
@@ -50,7 +48,10 @@ struct SettingsRow<Trailing: View>: View {
 
 struct RowDivider: View {
     var body: some View {
-        Divider().padding(.leading, 44)
+        Rectangle()
+            .fill(Theme.cardBorder)
+            .frame(height: 1)
+            .padding(.leading, 44)
     }
 }
 
@@ -71,14 +72,14 @@ struct MappingPage: View {
                 if model.activeLayer != 0 {
                     Label("已开启：\(modeDisplayName(model.activeLayer))（同一按键现在使用第二功能）", systemImage: "switch.2")
                         .font(.caption)
-                        .foregroundStyle(Color.accentColor)
+                        .foregroundStyle(Theme.primary)
                 }
                 ViewThatFits(in: .horizontal) {
-                    HStack(alignment: .top, spacing: 28) {
+                    HStack(alignment: .top, spacing: Spacing.section) {
                         remotePanel
                         keyEditor
                     }
-                    .frame(minWidth: 540, maxWidth: .infinity, alignment: .topLeading)
+                    .frame(minWidth: 540, idealWidth: 540, maxWidth: .infinity, alignment: .topLeading)
 
                     VStack(alignment: .leading, spacing: Spacing.section) {
                         remotePanel
@@ -109,7 +110,7 @@ struct MappingPage: View {
             if showSaved {
                 Label("已保存", systemImage: "checkmark.circle.fill")
                     .font(.caption)
-                    .foregroundStyle(.green)
+                    .foregroundStyle(Theme.primary)
                     .transition(.opacity)
             }
             Button {
@@ -146,7 +147,7 @@ struct MappingPage: View {
         }
         .padding(.vertical, 16)
         .padding(.horizontal, Spacing.rowH)
-        .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: Radius.hud))
+        .themeCard(radius: Radius.hud, elevated: true)
     }
 
     // MARK: KeyEditor
@@ -159,9 +160,9 @@ struct MappingPage: View {
             HStack(spacing: Spacing.intra) {
                 Text(KeyDisplay.badge(key))
                     .font(.system(size: 12, weight: .bold))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(Theme.onPrimary)
                     .frame(width: 30, height: 30)
-                    .background(Color.accentColor)
+                    .background(Theme.primary)
                     .clipShape(RoundedRectangle(cornerRadius: Radius.badge))
                 VStack(alignment: .leading, spacing: 1) {
                     Text(KeyDisplay.name(key)).font(.title3.weight(.semibold))
@@ -176,20 +177,20 @@ struct MappingPage: View {
             }
             // 分组 A：触发方式
             SettingsGroup(title: "触发方式") {
-                SettingsRow(icon: "checkmark", iconColor: .blue, title: "短按", subtitle: "松开时立即触发") {
+                SettingsRow(icon: "checkmark", iconColor: Theme.secondary, title: "短按", subtitle: "松开时立即触发") {
                     BindingActionPicker(key: key, slot: "tap", action: binding.tap) { new in
                         model.updateBinding(for: key) { $0.tap = new }
                     }
                 }
                 RowDivider()
-                SettingsRow(icon: "clock", iconColor: .orange, title: "长按",
+                SettingsRow(icon: "clock", iconColor: Theme.secondary, title: "长按",
                             subtitle: "超过 \(model.config.settings.holdMs) ms 触发") {
                     BindingActionPicker(key: key, slot: "hold", action: binding.hold) { new in
                         model.updateBinding(for: key) { $0.hold = new }
                     }
                 }
                 RowDivider()
-                SettingsRow(icon: "ellipsis", iconColor: .purple, title: "双击",
+                SettingsRow(icon: "ellipsis", iconColor: Theme.secondary, title: "双击",
                             subtitle: model.config.settings.doubleMs > 0
                                 ? "\(model.config.settings.doubleMs)ms 窗口内连按两次；配了双击后此键短按需等窗口确认"
                                 : "已关闭（在通用页开启）") {
@@ -206,7 +207,7 @@ struct MappingPage: View {
                     ForEach(Array(zip(["up", "down", "left", "right"],
                                       ["arrow.up", "arrow.down", "arrow.left", "arrow.right"])), id: \.0) { dir, sym in
                         if dir != "up" { RowDivider() }
-                        SettingsRow(icon: sym, iconColor: .teal, title: gestureTitle(dir)) {
+                        SettingsRow(icon: sym, iconColor: Theme.secondary, title: gestureTitle(dir)) {
                             BindingActionPicker(key: key, slot: "gesture:\(dir)", action: binding.gesture?[dir]) { new in
                                 model.updateBinding(for: key) { b in
                                     var g = b.gesture ?? [:]
@@ -226,7 +227,7 @@ struct MappingPage: View {
                 SettingsGroup(title: "模式开启时，这个键执行") {
                     ForEach(1...3, id: \.self) { layer in
                         if layer != 1 { RowDivider() }
-                        SettingsRow(icon: "switch.2", iconColor: .blue, title: modeDisplayName(layer)) {
+                        SettingsRow(icon: "switch.2", iconColor: Theme.secondary, title: modeDisplayName(layer)) {
                             BindingActionPicker(key: key, slot: "\(layer)", action: binding.layers?["\(layer)"]) { new in
                                 model.updateBinding(for: key) { b in
                                     var l = b.layers ?? [:]
@@ -280,22 +281,14 @@ struct KeyLearnSheet: View {
 
     var body: some View {
         VStack(spacing: 14) {
-            HStack {
-                Text("识别按键").font(.headline)
-                Spacer()
-                Button { dismiss() } label: {
-                    Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary)
-                }
-                .buttonStyle(.plain)
-                .keyboardShortcut(.cancelAction)
-            }
+            SheetHeader(title: "识别按键") { dismiss() }
             if let key = learned {
                 VStack(spacing: 6) {
                     Text(KeyDisplay.badge(key))
                         .font(.title.bold())
-                        .foregroundStyle(.white)
+                        .foregroundStyle(Theme.onPrimary)
                         .frame(width: 44, height: 44)
-                        .background(Color.accentColor)
+                        .background(Theme.primary)
                         .clipShape(RoundedRectangle(cornerRadius: Radius.card))
                     Text(KeyDisplay.name(key)).font(.title3.weight(.semibold))
                     Text(KeyDisplay.usage(key)).font(.caption).foregroundStyle(.secondary)
@@ -317,7 +310,7 @@ struct KeyLearnSheet: View {
             } else {
                 Image(systemName: "antenna.radiowaves.left.and.right.slash")
                     .font(.title)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Theme.secondary)
                 Text("引擎未运行（预览模式或遥控器未连接），无法识别").font(.callout)
             }
         }

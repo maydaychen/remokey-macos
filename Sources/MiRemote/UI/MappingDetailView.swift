@@ -45,8 +45,7 @@ struct MappingDetailView: View {
                     Button("编辑映射", action: onEdit).buttonStyle(.borderedProminent)
                 }
                 if let onClose {
-                    Button(action: onClose) { Image(systemName: "xmark") }
-                        .buttonStyle(.borderless).help("关闭")
+                    SheetCloseButton(action: onClose)
                 }
             }
 
@@ -67,10 +66,8 @@ struct MappingDetailView: View {
                     }
                 }
             }
-            .background(Color(nsColor: .controlBackgroundColor))
-            .clipShape(RoundedRectangle(cornerRadius: Radius.card))
-            .overlay(RoundedRectangle(cornerRadius: Radius.card)
-                .stroke(Color(nsColor: .separatorColor), lineWidth: 1))
+            .clipShape(RoundedRectangle(cornerRadius: Radius.card, style: .continuous))
+            .themeCard()
 
             if isQuickLook {
                 Text("长按主页键可随时打开这张表；浮层打开期间遥控键不会触发原动作。")
@@ -84,7 +81,7 @@ struct MappingDetailView: View {
             if isQuickLook {
                 RoundedRectangle(cornerRadius: Radius.overlay).fill(.regularMaterial)
             } else {
-                Color(nsColor: .windowBackgroundColor)
+                Theme.surface
             }
         }
         .overlay {
@@ -107,13 +104,13 @@ struct MappingDetailView: View {
             HStack(spacing: 7) {
                 Text(KeyDisplay.badge(key)).font(.caption2.weight(.bold))
                     .frame(width: 27, height: 24)
-                    .background(Color.accentColor.opacity(0.12))
+                    .background(Theme.primary.opacity(0.12))
                     .clipShape(RoundedRectangle(cornerRadius: Radius.small))
                 VStack(alignment: .leading, spacing: 1) {
                     Text(KeyDisplay.name(key)).font(.caption)
                     if profile != "global" {
                         Text(BindingResolver.protection(key: key, profile: profile, slot: "tap") != nil ? "基础态保护" : (overlay == nil ? "全部继承" : "含 App 覆盖"))
-                            .font(.caption2).foregroundStyle(overlay == nil ? .secondary : Color.accentColor)
+                            .font(.caption2).foregroundStyle(overlay == nil ? Theme.secondary : Theme.primary)
                     }
                 }
             }
@@ -152,7 +149,7 @@ struct MappingDetailView: View {
         if profile != "global" {
             Text(overridden ? "App 覆盖" : "继承全局")
                 .font(.caption2.weight(overridden ? .medium : .regular))
-                .foregroundStyle(overridden ? Color.accentColor : .secondary)
+                .foregroundStyle(overridden ? Theme.primary : Theme.secondary)
         }
     }
 
@@ -177,7 +174,7 @@ struct MappingDetailView: View {
 
     @ViewBuilder private var appIcon: some View {
         if profile == "global" {
-            Image(systemName: "globe").font(.title2).foregroundStyle(Color.accentColor)
+            Image(systemName: "globe").font(.title2).foregroundStyle(Theme.primary)
                 .frame(width: 38, height: 38)
         } else if let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: profile) {
             Image(nsImage: NSWorkspace.shared.icon(forFile: url.path)).resizable()

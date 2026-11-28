@@ -50,7 +50,7 @@ struct StatisticsPage: View {
                                         .font(.caption2.monospacedDigit())
                                         .foregroundStyle(.secondary)
                                     RoundedRectangle(cornerRadius: Radius.small)
-                                        .fill(Color.accentColor.opacity(day.actionTriggers == 0 ? 0.16 : 0.75))
+                                        .fill(Theme.primary.opacity(day.actionTriggers == 0 ? 0.16 : 0.75))
                                         .frame(height: max(4, CGFloat(day.actionTriggers) /
                                                            CGFloat(maxDailyActions) * 104))
                                     Text(shortDate(day.date))
@@ -95,7 +95,7 @@ struct StatisticsPage: View {
                     }
                     RowDivider()
                     SettingsRow(icon: "trash",
-                                iconColor: .red,
+                                iconColor: Theme.error,
                                 title: "清空全部统计",
                                 subtitle: "删除后不可恢复，不影响按键配置") {
                         Button("清空…", role: .destructive) { showClearConfirmation = true }
@@ -124,7 +124,7 @@ struct StatisticsPage: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(12)
-        .background(.quaternary.opacity(0.45), in: RoundedRectangle(cornerRadius: Radius.badge))
+        .themeCard(radius: Radius.badge, elevated: true)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(summaryAccessibilityLabel(title: title, value: value, unit: unit))
     }

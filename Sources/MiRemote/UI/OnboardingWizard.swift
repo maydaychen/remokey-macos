@@ -15,7 +15,7 @@ struct PermissionCheckRow: View {
 
     var body: some View {
         HStack(spacing: 10) {
-            Image(systemName: icon).frame(width: 22).foregroundStyle(.secondary)
+            Image(systemName: icon).frame(width: 22).foregroundStyle(Theme.secondary)
             VStack(alignment: .leading, spacing: 1) {
                 Text(title).font(.callout)
                 Text(explain).font(.caption).foregroundStyle(.secondary)
@@ -24,18 +24,18 @@ struct PermissionCheckRow: View {
             switch state {
             case .granted:
                 Label("已授权", systemImage: "checkmark.circle.fill")
-                    .font(.caption).foregroundStyle(.green)
+                    .font(.caption).foregroundStyle(Theme.primary)
             case .denied:
                 Label(waitingForRestart ? "等待重启" : "未授权",
                       systemImage: waitingForRestart ? "arrow.clockwise.circle.fill" : "circle.fill")
-                    .font(.caption).foregroundStyle(waitingForRestart ? .orange : .red)
+                    .font(.caption).foregroundStyle(waitingForRestart ? Theme.warning : Theme.error)
                 if let action {
                     Button(actionTitle) { action() }
                         .controlSize(.small)
                 }
             case .unknown:
                 Label("检测中…", systemImage: "circle.dotted")
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(.caption).foregroundStyle(Theme.secondary)
                 if let action {
                     Button(actionTitle) { action() }.controlSize(.small)
                 }
@@ -79,21 +79,14 @@ struct OnboardingWizard: View {
                 HStack(spacing: 8) {
                     ForEach(0..<3, id: \.self) { i in
                         Capsule()
-                            .fill(i == step ? Color.accentColor : Color.secondary.opacity(0.3))
+                            .fill(i == step ? Theme.primary : Theme.secondary.opacity(0.3))
                             .frame(width: i == step ? 20 : 8, height: 8)
-                        if i < 2 { Rectangle().fill(Color.secondary.opacity(0.2)).frame(width: 32, height: 1) }
+                        if i < 2 { Rectangle().fill(Theme.cardBorder).frame(width: 32, height: 1) }
                     }
                 }
                 .animation(Motion.focus, value: step)
                 Spacer()
-                Button {
-                    dismiss()
-                } label: {
-                    Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary)
-                }
-                .buttonStyle(.plain)
-                .keyboardShortcut(.cancelAction)
-                .help("稍后设置；下次启动仍会显示向导")
+                SheetCloseButton(help: "稍后设置；下次启动仍会显示向导") { dismiss() }
             }
             .padding(.top, 4)
 
@@ -213,7 +206,7 @@ struct OnboardingWizard: View {
                     .font(.footnote).foregroundStyle(.tertiary)
             } else {
                 Label("已安装，可继续下一步", systemImage: "checkmark.circle.fill")
-                    .font(.caption).foregroundStyle(.green)
+                    .font(.caption).foregroundStyle(Theme.primary)
             }
         }
     }
@@ -246,12 +239,12 @@ struct OnboardingWizard: View {
             Text("第 3 步 · 配对遥控器").font(.title3.bold())
             if remote == .granted {
                 Label("遥控器已连接", systemImage: "checkmark.circle.fill")
-                    .font(.callout).foregroundStyle(.green)
+                    .font(.callout).foregroundStyle(Theme.primary)
                 Text("完成后试试按遥控器上任意一个键——映射页的示意图会实时亮起。")
                     .font(.caption).foregroundStyle(.secondary)
                 if model.voiceMode == .remoteMic {
                     Text("使用遥控器麦克风模式前，记得在豆包输入法设置里把麦克风选为 BlackHole 2ch。")
-                        .font(.caption).foregroundStyle(.orange)
+                        .font(.caption).foregroundStyle(Theme.warning)
                 }
             } else {
                 HStack(alignment: .top, spacing: 16) {
@@ -390,7 +383,8 @@ struct ReauthSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("检测到你更新了版本，需要重新授权一次").font(.title3.bold())
+            SheetHeader(title: "检测到你更新了版本，需要重新授权一次", titleFont: .title3.bold(),
+                        closeHelp: "稍后再说") { dismiss() }
             Text("这是 macOS 的安全机制：测试版每次更新都要重新点一下授权，30 秒搞定。你的所有按键设置都还在（配置文件不受升级影响）。")
                 .font(.caption).foregroundStyle(.secondary)
 

@@ -35,52 +35,24 @@ struct RootView: View {
     @State private var showHealthCheck = false
     @State private var showReauth = false
 
+    static let sidebarWidth: CGFloat = 240
+
     var body: some View {
         NavigationSplitView(columnVisibility: $columnVisibility) {
             VStack(alignment: .leading, spacing: 0) {
-                // 侧栏头部
-                HStack(spacing: Spacing.intra) {
-                    ZStack {
-                        RoundedRectangle(cornerRadius: Radius.badge)
-                            .fill(LinearGradient(colors: [Color(white: 0.28), Color(white: 0.12)],
-                                                 startPoint: .top, endPoint: .bottom))
-                        Image(systemName: "av.remote")
-                            .font(.title3.weight(.medium))
-                            .foregroundStyle(.white)
-                    }
-                    .frame(width: 36, height: 36)
-                    VStack(alignment: .leading, spacing: 1) {
-                        Text("遥控器控制台").font(.headline)
-                        HStack(spacing: 4) {
-                            Text("MI RC 2 Pro").font(.caption2).foregroundStyle(.secondary)
-                            if let pct = model.batteryPercent {
-                                Image(systemName: batterySymbol(pct)).font(.caption2).foregroundStyle(.secondary)
-                                Text("\(pct)%").font(.caption2).foregroundStyle(.secondary)
-                            } else if model.connected {
-                                ProgressView().controlSize(.mini)
-                                Text("正在读取电量…").font(.caption2).foregroundStyle(.secondary)
-                            } else {
-                                Image(systemName: "battery.0percent").font(.caption2).foregroundStyle(.tertiary)
-                                Text("电量待连接").font(.caption2).foregroundStyle(.tertiary)
-                            }
-                        }
-                    }
-                }
-                .padding(.horizontal, Spacing.rowH - 2)
-                .padding(.vertical, Spacing.rowH)
-
-                List(SidebarItem.allCases, selection: $selection) { item in
-                    Label(item.title, systemImage: item.icon).tag(item)
-                }
-                .listStyle(.sidebar)
+                sidebarHeader
+                SidebarNavigation(selection: $selection)
+                Spacer(minLength: 0)
             }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .background(Theme.surfaceCard.ignoresSafeArea())
             .toolbar(removing: .sidebarToggle)
-            .navigationSplitViewColumnWidth(min: 230, ideal: 250, max: 280)
+            .navigationSplitViewColumnWidth(Self.sidebarWidth)
         } detail: {
             VStack(spacing: 0) {
                 if let warning = model.configLoadWarning {
                     Label(warning, systemImage: "exclamationmark.triangle.fill")
-                        .font(.callout).foregroundStyle(.orange)
+                        .font(.callout).foregroundStyle(Theme.warning)
                         .padding(Spacing.cardPadding)
                 }
                 switch selection {
@@ -92,11 +64,10 @@ struct RootView: View {
                                            onShowHealthCheck: { showHealthCheck = true })
                 }
             }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(Theme.surface.ignoresSafeArea())
             .toolbar {
-                if #available(macOS 26.0, *) {
-                    ToolbarSpacer(.flexible)
-                }
-                ToolbarItem(placement: .confirmationAction) {
+                ToolbarItem(placement: .navigation) {
                     Button {
                         var transaction = Transaction()
                         transaction.disablesAnimations = true
@@ -104,16 +75,17 @@ struct RootView: View {
                             columnVisibility = columnVisibility == .detailOnly ? .all : .detailOnly
                         }
                     } label: {
-                        Image(systemName: "line.3.horizontal")
-                            .font(.system(size: 14, weight: .medium))
-                            .frame(width: 18, height: 18, alignment: .center)
+                        Image(systemName: "sidebar.left")
                     }
                     .help(columnVisibility == .detailOnly ? "显示侧边栏" : "隐藏侧边栏")
                     .accessibilityLabel(columnVisibility == .detailOnly ? "显示侧边栏" : "隐藏侧边栏")
                 }
             }
         }
-        .frame(minWidth: 760, minHeight: 560)
+        .navigationSplitViewStyle(.balanced)
+        .tint(Theme.primary)
+        .background(Theme.surface.ignoresSafeArea())
+        .frame(minWidth: 860, minHeight: 560)
         .sheet(isPresented: $showOnboarding) { OnboardingWizard() }
         .sheet(isPresented: $showHealthCheck) { HealthCheckSheet() }
         .sheet(isPresented: $showReauth) { ReauthSheet() }
@@ -149,6 +121,40 @@ struct RootView: View {
         }
     }
 
+    private var sidebarHeader: some View {
+        HStack(spacing: Spacing.intra) {
+            ZStack {
+                RoundedRectangle(cornerRadius: Radius.badge)
+                    .fill(LinearGradient(colors: [Color(white: 0.28), Color(white: 0.12)],
+                                         startPoint: .top, endPoint: .bottom))
+                Image(systemName: "av.remote")
+                    .font(.title3.weight(.medium))
+                    .foregroundStyle(.white)
+            }
+            .frame(width: 36, height: 36)
+            VStack(alignment: .leading, spacing: 1) {
+                Text("遥控器控制台").font(.headline).foregroundStyle(Theme.onSurface)
+                HStack(spacing: 4) {
+                    Text("MI RC 2 Pro").font(.caption2).foregroundStyle(Theme.secondary)
+                    if let pct = model.batteryPercent {
+                        Image(systemName: batterySymbol(pct)).font(.caption2).foregroundStyle(Theme.secondary)
+                        Text("\(pct)%").font(.caption2).foregroundStyle(Theme.secondary)
+                    } else if model.connected {
+                        ProgressView().controlSize(.mini)
+                        Text("正在读取电量…").font(.caption2).foregroundStyle(Theme.secondary)
+                    } else {
+                        Image(systemName: "battery.0percent").font(.caption2).foregroundStyle(Theme.secondary.opacity(0.7))
+                        Text("电量待连接").font(.caption2).foregroundStyle(Theme.secondary.opacity(0.7))
+                    }
+                }
+            }
+        }
+        .padding(.horizontal, Spacing.rowH + 2)
+        .padding(.top, Spacing.rowH)
+        .padding(.bottom, Spacing.intra)
+        .accessibilityElement(children: .combine)
+    }
+
     private func batterySymbol(_ pct: Int) -> String {
         switch pct {
         case 0..<15:  return "battery.0percent"
@@ -157,6 +163,74 @@ struct RootView: View {
         case 65..<90: return "battery.75percent"
         default:      return "battery.100percent"
         }
+    }
+}
+
+/// 自绘侧栏导航：选中项为 primary 圆角底，⌘1–⌘5 与上下方向键可切换页面。
+@MainActor
+private struct SidebarNavigation: View {
+    @Binding var selection: SidebarItem
+    @State private var hovered: SidebarItem?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        VStack(spacing: 4) {
+            ForEach(Array(SidebarItem.allCases.enumerated()), id: \.element) { index, item in
+                itemButton(item, number: index + 1)
+            }
+        }
+        .padding(.horizontal, Spacing.intra)
+        .focusable()
+        .focusEffectDisabled()
+        .onKeyPress(.upArrow) { move(by: -1) }
+        .onKeyPress(.downArrow) { move(by: 1) }
+        .animation(Motion.optional(.easeInOut(duration: 0.15), reduceMotion: reduceMotion), value: selection)
+        .animation(Motion.optional(.easeInOut(duration: 0.15), reduceMotion: reduceMotion), value: hovered)
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("页面导航")
+    }
+
+    private func itemButton(_ item: SidebarItem, number: Int) -> some View {
+        let isSelected = selection == item
+        return Button {
+            selection = item
+        } label: {
+            HStack(spacing: Spacing.intra) {
+                Image(systemName: item.icon)
+                    .foregroundStyle(isSelected ? Theme.onPrimary : Theme.secondary)
+                    .frame(width: 20)
+                Text(item.title)
+                    .fontWeight(isSelected ? .semibold : .regular)
+                    .foregroundStyle(isSelected ? Theme.onPrimary : Theme.onSurface)
+                Spacer(minLength: 0)
+                Text("⌘\(number)")
+                    .font(.caption.monospacedDigit())
+                    .foregroundStyle(isSelected ? Theme.onPrimary.opacity(0.75) : Theme.secondary)
+                    .opacity(isSelected || hovered == item ? 1 : 0)
+                    .accessibilityHidden(true)
+            }
+            .padding(.horizontal, Spacing.intra)
+            .frame(maxWidth: .infinity, minHeight: 32, alignment: .leading)
+            .background(isSelected ? Theme.primary : (hovered == item ? Theme.surfaceElevated : .clear),
+                        in: RoundedRectangle(cornerRadius: Radius.badge, style: .continuous))
+            .contentShape(RoundedRectangle(cornerRadius: Radius.badge, style: .continuous))
+        }
+        .buttonStyle(.plain)
+        .keyboardShortcut(KeyEquivalent(Character(String(number))), modifiers: .command)
+        .onHover { hovered = $0 ? item : (hovered == item ? nil : hovered) }
+        .help("\(item.title)（⌘\(number)）")
+        .accessibilityLabel(item.title)
+        .accessibilityHint("快捷键 Command \(number)")
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
+    }
+
+    private func move(by offset: Int) -> KeyPress.Result {
+        let items = SidebarItem.allCases
+        guard let index = items.firstIndex(of: selection) else { return .ignored }
+        let next = index + offset
+        guard items.indices.contains(next) else { return .handled }
+        selection = items[next]
+        return .handled
     }
 }
 

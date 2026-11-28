@@ -138,10 +138,10 @@ final class GUIAppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private func showWindow() {
         if window == nil {
             let root = RootView().environmentObject(model!)
-            let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 860, height: 620),
+            let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 920, height: 640),
                              styleMask: [.titled, .closable, .miniaturizable, .resizable],
                              backing: .buffered, defer: false)
-            w.contentMinSize = NSSize(width: 760, height: 560)
+            w.contentMinSize = NSSize(width: 860, height: 560)
             w.title = "遥键设置"
             w.titleVisibility = .hidden
             w.contentView = NSHostingView(rootView: root)

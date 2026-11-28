@@ -72,10 +72,8 @@ struct ProfilePage: View {
                                   onClose: { detailProfile = nil })
                     .tabItem { Text("按键映射") }
                 VStack(alignment: .leading, spacing: 16) {
-                    HStack {
-                        Text(profileDisplayName(selected.id)).font(.title2.bold())
-                        Spacer()
-                        Button("完成") { detailProfile = nil }
+                    SheetHeader(title: profileDisplayName(selected.id), titleFont: .title2.bold()) {
+                        detailProfile = nil
                     }
                     ScrollView {
                         VoiceRuleEditor(profile: selected.id)
@@ -85,7 +83,8 @@ struct ProfilePage: View {
                 .padding(24)
                 .tabItem { Text("语音设置") }
             }
-            .frame(width: 900, height: 650)
+            .frame(minWidth: 780, idealWidth: 900, minHeight: 520, idealHeight: 650)
+            .background(Theme.surface)
         }
     }
 
@@ -107,7 +106,7 @@ struct ProfilePage: View {
 
         if model.presetUndoSnapshot != nil {
             Button("撤销本次套用") { model.undoPresetApply() }
-                .foregroundStyle(.orange)
+                .foregroundStyle(Theme.warning)
         }
     }
 
@@ -165,9 +164,9 @@ struct ProfilePage: View {
             } else {
                 Text(String(profileDisplayName(bundle).prefix(2)))
                     .font(.caption2.weight(.semibold))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(Theme.onSurface)
                     .frame(width: 24, height: 24)
-                    .background(Color.gray)
+                    .background(Theme.surfaceElevated)
                     .clipShape(RoundedRectangle(cornerRadius: Radius.small))
             }
         }
@@ -274,7 +273,7 @@ struct AddRunningAppSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("选择要添加专用按键方案的 App").font(.headline)
+            SheetHeader(title: "选择要添加专用按键方案的 App") { dismiss() }
             List(apps, id: \.processIdentifier) { app in
                 Button {
                     guard let bundle = app.bundleIdentifier else { return }
@@ -299,10 +298,6 @@ struct AddRunningAppSheet: View {
                 .buttonStyle(.plain)
             }
             .frame(width: 360, height: 300)
-            HStack {
-                Spacer()
-                Button("取消") { dismiss() }
-            }
         }
         .padding(16)
     }
@@ -320,18 +315,10 @@ struct PresetLibrarySheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            HStack {
-                Text("预设库").font(.headline)
-                Spacer()
-                Button { dismiss() } label: {
-                    Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary)
-                }
-                .buttonStyle(.plain)
-                .keyboardShortcut(.cancelAction)
-            }
+            SheetHeader(title: "预设库") { dismiss() }
             if let msg = appliedMessage {
                 Label(msg, systemImage: "checkmark.circle.fill")
-                    .font(.caption).foregroundStyle(.green)
+                    .font(.caption).foregroundStyle(Theme.primary)
             }
             ScrollView {
                 VStack(spacing: 10) {
@@ -376,12 +363,10 @@ struct PresetLibrarySheet: View {
             }
         }
         .padding(12)
-        .background(Color(nsColor: .controlBackgroundColor))
-        .clipShape(RoundedRectangle(cornerRadius: Radius.card))
-        .overlay(RoundedRectangle(cornerRadius: Radius.card).stroke(Color(nsColor: .separatorColor), lineWidth: 1))
+        .themeCard()
     }
 
-    /// 改动清单表：键 / 当前绑定 / 预设将改成；冲突行标黄。
+    /// 改动清单表：键 / 当前绑定 / 预设将改成；冲突行以 warning 底色标出。
     @ViewBuilder
     private func previewTable(_ preset: Preset) -> some View {
         let target = preset.bundleID ?? "global"
@@ -406,7 +391,7 @@ struct PresetLibrarySheet: View {
                     }
                     .padding(.vertical, 2)
                     .padding(.horizontal, 6)
-                    .background(row.conflict ? Color.yellow.opacity(0.15) : Color.clear)
+                    .background(row.conflict ? Theme.warning.opacity(0.15) : Color.clear)
                     .clipShape(RoundedRectangle(cornerRadius: Radius.small))
                 }
             }

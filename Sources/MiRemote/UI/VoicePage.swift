@@ -30,7 +30,7 @@ struct VoicePage: View {
                 if model.voiceMode == .remoteMic && !blackHoleInstalled {
                     Label("BlackHole 未安装，遥控器麦克风模式不可用", systemImage: "exclamationmark.triangle.fill")
                         .font(.caption)
-                        .foregroundStyle(.orange)
+                        .foregroundStyle(Theme.warning)
                 }
 
                 SettingsGroup(title: "输入模式") {
@@ -87,7 +87,7 @@ struct VoicePage: View {
 
                 SettingsGroup(title: "BlackHole 虚拟声卡") {
                     SettingsRow(icon: blackHoleInstalled ? "checkmark.circle.fill" : "xmark.circle.fill",
-                                iconColor: blackHoleInstalled ? .green : .red,
+                                iconColor: blackHoleInstalled ? Theme.primary : Theme.error,
                                 title: blackHoleInstalled ? "已安装 · 运行正常" : "未安装",
                                 subtitle: "BlackHole 2ch · /Library/Audio/Plug-Ins/HAL/") {
                         Button(blackHoleInstalled ? "重新安装" : "去下载") {
@@ -193,7 +193,7 @@ struct VoicePage: View {
         HStack(alignment: .top, spacing: 10) {
             Image(systemName: light == .ok ? "checkmark.circle.fill"
                   : (light == .pending ? "circle.dotted" : "xmark.circle.fill"))
-                .foregroundStyle(light == .ok ? Color.green : (light == .pending ? Color.secondary : Color.red))
+                .foregroundStyle(light == .ok ? Theme.primary : (light == .pending ? Theme.secondary : Theme.error))
                 .frame(width: 20)
                 .padding(.top, 1)
             VStack(alignment: .leading, spacing: 2) {
@@ -206,7 +206,7 @@ struct VoicePage: View {
             if light != .ok {
                 Text(light == .pending ? pendingText : "未通过")
                     .font(.caption)
-                    .foregroundStyle(light == .pending ? Color.secondary : Color.orange)
+                    .foregroundStyle(light == .pending ? Theme.secondary : Theme.warning)
             }
         }
         .padding(.horizontal, Spacing.rowH)
@@ -272,16 +272,16 @@ struct VoicePage: View {
             }
             Divider()
             HStack(spacing: 8) {
-                Image(systemName: "mic.fill").foregroundStyle(Color.accentColor)
+                Image(systemName: "mic.fill").foregroundStyle(Theme.primary)
                 Text("麦克风").font(.caption)
                 Spacer()
                 HStack(spacing: 4) {
                     Text("BlackHole 2ch").font(.caption.weight(.medium))
                     Image(systemName: "chevron.up.chevron.down").font(.system(size: 8))
                 }
-                .foregroundStyle(Color.accentColor)
+                .foregroundStyle(Theme.primary)
                 .padding(.horizontal, 8).padding(.vertical, 3)
-                .background(Color.accentColor.opacity(0.12), in: RoundedRectangle(cornerRadius: Radius.small))
+                .background(Theme.primary.opacity(0.12), in: RoundedRectangle(cornerRadius: Radius.small))
             }
             HStack(spacing: 8) {
                 Image(systemName: "speaker.wave.2.fill").foregroundStyle(.tertiary)
@@ -291,9 +291,7 @@ struct VoicePage: View {
             }
         }
         .padding(12)
-        .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: Radius.badge))
-        .overlay(RoundedRectangle(cornerRadius: Radius.badge)
-            .stroke(Color(nsColor: .separatorColor), lineWidth: 1))
+        .themeCard(radius: Radius.badge, elevated: true)
     }
 
     private var usesStandaloneVoiceApp: Bool {
@@ -319,10 +317,10 @@ struct VoicePage: View {
             EmptyView()
         case .completed:
             Label("测试音已发送，请观察语音工具的麦克风电平", systemImage: "checkmark.circle.fill")
-                .font(.caption).foregroundStyle(.green)
+                .font(.caption).foregroundStyle(Theme.primary)
         case .failed(let message):
             Label(message, systemImage: "exclamationmark.triangle.fill")
-                .font(.caption).foregroundStyle(.orange)
+                .font(.caption).foregroundStyle(Theme.warning)
         }
     }
 
@@ -332,7 +330,7 @@ struct VoicePage: View {
             model.voiceMode = mode
         } label: {
             SettingsRow(icon: model.voiceMode == mode ? "largecircle.fill.circle" : "circle",
-                        iconColor: model.voiceMode == mode ? .accentColor : .secondary,
+                        iconColor: model.voiceMode == mode ? Theme.primary : Theme.secondary,
                         title: title, subtitle: subtitle) {
                 EmptyView()
             }
@@ -359,7 +357,7 @@ struct LevelMeterView: View {
             if active {
                 Label("录音中", systemImage: "mic.fill")
                     .font(.caption)
-                    .foregroundStyle(Color.accentColor)
+                    .foregroundStyle(Theme.primary)
             }
         }
         .frame(height: 52, alignment: .bottom)

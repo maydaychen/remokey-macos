@@ -23,7 +23,7 @@ enum KeyNameLookup {
     }
 }
 
-/// 危险/环路组合黄字提示（不阻止）。
+/// 危险/环路组合以 warning 色提示（不阻止）。
 func shortcutWarning(key: String, mods: [String]) -> String? {
     let hasCmd = mods.contains { $0.hasSuffix("cmd") }
     if hasCmd && key == "q" { return "⌘Q 会退出前台 App，确定？" }
@@ -44,18 +44,10 @@ struct ShortcutRecorderSheet: View {
 
     var body: some View {
         VStack(spacing: 14) {
-            HStack {
-                Text("录制快捷键").font(.headline)
-                Spacer()
-                Button {
-                    stopMonitor()
-                    dismiss()
-                } label: {
-                    Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary)
-                }
-                .buttonStyle(.plain)
-                .keyboardShortcut(.cancelAction)
-                .help("取消录制")
+            // 录制中本地监听先于快捷键分发吞掉 Esc 并录入；非录制态 Esc 触发关闭按钮。
+            SheetHeader(title: "录制快捷键", closeHelp: "取消录制") {
+                stopMonitor()
+                dismiss()
             }
 
             if let cap = captured {
@@ -63,7 +55,7 @@ struct ShortcutRecorderSheet: View {
                     .font(.title.weight(.semibold))
                     .padding(.vertical, 6)
                 if let warn = shortcutWarning(key: cap.key, mods: cap.mods) {
-                    Text(warn).font(.caption).foregroundStyle(.yellow)
+                    Text(warn).font(.caption).foregroundStyle(Theme.warning)
                 }
                 HStack {
                     Spacer()
@@ -82,7 +74,7 @@ struct ShortcutRecorderSheet: View {
             } else if recording {
                 Text("按下快捷键…")
                     .font(.title3.weight(.medium))
-                    .foregroundStyle(Color.accentColor)
+                    .foregroundStyle(Theme.primary)
                     .padding(.vertical, 10)
                 Text("直接按下真实组合键，左右修饰键自动区分；Esc 也会被录入，取消请点右上角 ✕")
                     .font(.caption).foregroundStyle(.secondary)
@@ -207,7 +199,7 @@ struct ActionPicker: View {
         }
         .sheet(isPresented: $showShell) {
             VStack(alignment: .leading, spacing: 12) {
-                Text("运行 Shell 命令").font(.headline)
+                SheetHeader(title: "运行 Shell 命令") { showShell = false }
                 TextField("命令（/bin/zsh -c）", text: $shellText)
                     .textFieldStyle(.roundedBorder)
                     .frame(width: 320)
@@ -239,14 +231,14 @@ struct ActionPicker: View {
 
         var body: some View {
             VStack(alignment: .leading, spacing: 12) {
-                Text("宏 · 输入一段文本").font(.headline)
+                SheetHeader(title: "宏 · 输入一段文本") { dismiss() }
                 TextField("要输入的文字（如常用回复、命令）", text: $text)
                     .textFieldStyle(.roundedBorder)
                     .frame(width: 340)
                 Toggle("输入后自动按回车", isOn: $pressReturn)
                 if existingSteps > 0 {
                     Text("当前绑定是一个 \(existingSteps) 步宏；这里保存会覆盖它。复杂多步宏（按键+延时组合）请直接编辑 config.json 的 macro steps。")
-                        .font(.caption).foregroundStyle(.orange)
+                        .font(.caption).foregroundStyle(Theme.warning)
                         .frame(width: 340, alignment: .leading)
                 }
                 HStack {
