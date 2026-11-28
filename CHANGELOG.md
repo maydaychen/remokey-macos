@@ -34,6 +34,13 @@
 - **profile 切换提示条**：切到对基础态键义有专属改写的 App 时（如飞书 OK=⌘Return），
   屏底提示条闪现 2.5 秒告知当前键义，随后自动收起；无专属改写的 App 不打扰。
 
+## [0.2.1] — 2026-09-27
+
+### 新增
+
+- **Universal 通用二进制支持**：`build.sh` 分别编译 `arm64` 与 `x86_64` 并通过 `lipo` 合并，同时支持 Apple Silicon 与 Intel Mac（macOS 14+）；新增逐架构门禁校验（Intel 真机蓝牙、语音与权限仍需独立实机验收）。
+- **匿名开源分发规范**：GitHub Releases 统一提供纯本地 ad-hoc 签名包（`TeamIdentifier=not set`、外层 `.dmg` 不签名），并随包附带完整 `LICENSE` 与 `SHA256SUMS.txt` 校验清单。
+
 ## [0.2.0] — 2026-07-20
 
 ### 新增
@@ -93,6 +100,7 @@
 - 语音输入需另装 BlackHole 2ch 与豆包输入法。
 - Secure Input（密码输入）期间方向键可能以中转键泄漏进前台，v1 接受此限制。
 
-[未发布]: https://github.com/godarrenw/mi_remote_control/compare/v0.2.0...HEAD
-[0.2.0]: https://github.com/godarrenw/mi_remote_control/compare/v0.1.0...v0.2.0
+[未发布]: https://github.com/maydaychen/remokey-macos/compare/v0.2.1...main
+[0.2.1]: https://github.com/maydaychen/remokey-macos/releases/tag/v0.2.1
+[0.2.0]: https://github.com/maydaychen/remokey-macos/releases/tag/v0.2.0
 [0.1.0]: https://github.com/godarrenw/mi_remote_control/releases/tag/v0.1.0

@@ -108,19 +108,16 @@ MRU）。`App/main.swift` 只做参数解析、单实例锁与 CLI/GUI 分流；
 ## 打包与签名
 
 ```bash
-./scripts/setup-signing.sh   # 一次性：创建固定自签证书 "RemoKey Dev"
-./scripts/package.sh         # → dist/RemoKey.app + zip
-./scripts/make-dmg.sh        # → dist/RemoKey-<ver>.dmg
-./scripts/package-lint.sh    # 验签 / DR / plist / zip 往返 / DR 二次构建一致性
-./scripts/package-test.sh    # ad-hoc 测试包，仅用于本机实机验收
+./scripts/package.sh --anonymous   # 匿名开源构建 → dist/RemoKey.app + zip（纯 ad-hoc）
+./scripts/make-dmg.sh --anonymous  # → dist/RemoKey-<ver>.dmg（外层不签名）
+./scripts/package-lint.sh --anonymous  # 验签 / 零路径与零调试段隐私 / ZIP与DMG往返
+./scripts/package-test.sh          # ad-hoc 测试包，仅用于本机实机验收
 ```
 
-签名策略不可动摇：固定证书 `RemoKey Dev` + 固定 bundle id `com.remokey.controller`，
-使 Designated Requirement 锚定 certificate leaf 而非 cdhash——**TCC 授权才能跨重编译存活**。
-缺证书时 `package.sh` 硬失败，**绝不静默回退 ad-hoc**（`--unsigned` 只给无证书的 CI 用）。
+公开开源分发默认使用 `--anonymous`（纯 ad-hoc、`TeamIdentifier=not set`、无 Hardened Runtime 与实名证书）；如需使用自有 Apple 证书签发本机开发包或公证版，需显式传入 `REMOKEY_TEAM_ID=<YOUR_TEAM_ID>` 运行 `--development` / `--distribution`。官方签名模式下缺证书时 `package.sh` 硬失败，绝不静默回退 ad-hoc（`--unsigned` 只给无证书的 CI 预览用）。
 
 CI（`.github/workflows/ci.yml`，macos-26）= `./build.sh` + `--self-test`，FAIL 行转成
-`::error::` 注解以便匿名读取。打 `v*` tag 触发 `release.yml` 自动出 ad-hoc DMG/zip Release。
+`::error::` 注解以便匿名读取。打 `v*` tag 触发 `release.yml` 保存短期 `-unsigned` 预览 artifact，不创建公开 Release。
 
 ## 约定
 

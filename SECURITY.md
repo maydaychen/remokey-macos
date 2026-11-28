@@ -15,7 +15,7 @@
 
 请使用 GitHub 私密通报渠道：
 
-1. 打开 [Security Advisories](https://github.com/godarrenw/mi_remote_control/security/advisories/new)
+1. 打开 [Security Advisories](https://github.com/maydaychen/remokey-macos/security/advisories/new)
 2. 提交一份私密通报，尽量包含：受影响的版本、复现步骤、影响范围、以及你认为的修复方向
 
 我们会尽力在 **7 天内**回应，并在确认后与你协商披露时间窗口。修复发布后，如你愿意，会在
@@ -36,5 +36,5 @@ Release 说明或 CHANGELOG 中致谢。
 
 以下为**已知且有意为之**的行为，不属于安全漏洞（详见 README FAQ）：
 
-- App 未做 Apple 公证，首次打开需右键 → 打开；每次升级需重新授权。
+- 公开 Release 采用匿名开源构建（`Signature=adhoc`、`TeamIdentifier=not set`，外层 DMG 未签名），首次打开需按「系统设置 -> 隐私与安全性 -> 仍要打开」放行；每次升级后可能需在对应设置中重新授予输入监控与辅助功能权限。
 - Secure Input（密码输入）期间方向键可能以中转键泄漏进前台——已在 README 标注为 v1 已知限制。

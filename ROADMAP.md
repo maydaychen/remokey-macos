@@ -2,7 +2,7 @@
 
 ## 当前阶段
 
-- 版本记录为 0.2.1（build 1），核心按键映射、ATVV 与 macOS GUI 已实现。2026-09-27 的正式验收记录确认 0.2.0 arm64 及 0.2.1 Universal 签名、公证与公开发布，后者源码标签为 `c1408ad`，远程资产哈希与本地一致；本次未复核发布状态。
+- 版本记录为 0.2.1（build 1），核心按键映射、ATVV 与 macOS GUI 已实现。2026-09-27 的历史验收记录确认 0.2.0 arm64 及 0.2.1 Universal 构建功能实现，后续已统一替换为匿名非正式签名开源构建，对应标签为 `v0.2.0` 与 `v0.2.1`。
 - BlackHole 2ch 0.7.1 与网易叭哥说的真实遥控器语音链路已有验收；其他按键、第三方工具和目标控制场景仍须单独验证。14 个 App 预设与 5 类通用 AI CLI 工作流不等于全部实际适配通过，superwhisper 未列为已验证。
 - 已接入 Harness 手动验证，未安装 Git Hooks；后续修复的本地构建、安装、正式分发和真机验收状态如下分别保留。
 
@@ -22,13 +22,14 @@
 
 ## 最近完成
 
+- 2026-11-29 00:40：公开就绪专项修复（方案 A）：清洗 `v0.2.0`／`v0.2.1` 及 `main` 历史中残留的 Apple 公证提交编号；转换 HEAD 全部 43 张含 `mmod` 截图为标准 sRGB；恢复上游 `MiRemote contributors` MIT 版权声明并随包附带 `LICENSE`；移除无再分发许可的小米官方产品图；将安全通报／行为准则／模板链接迁至本仓库并补齐 `CHANGELOG.md`、`README.en.md`、`CLAUDE.md`；升级 `--anonymous` 打包与验收链路消除 ZIP AppleDouble／本地 UID 与 DMG `com.apple.provenance` 扩展属性。
 - 2026-11-29 00:01：公开 Release 切换匿名非正式签名规范并替换历史分发包：`AGENTS.md`、`DESIGN.md`、`RELEASE-STEPS.md`、`README.md` 与 `README.en.md` 将公开分发默认切换为 `--anonymous` 匿名开源构建；`scripts/{package,make-dmg,package-lint}.sh` 新增 `--anonymous` 模式（`RemoKey.app` 纯 ad-hoc 签名、`TeamIdentifier=not set`、无实名证书与 Hardened Runtime、外层 `.dmg` 不签名，并内建零路径／零调试段二进制审计）；从 `v0.2.0`（`arm64`）与 `v0.2.1`（Universal）源码重新构建匿名安装包，完成替换上传 `GitHub Releases`（附 `SHA256SUMS.txt` 与首次打开放行说明）。
 - 2026-11-28 21:26：完成 `main` 分支全量历史与 `v0.2.0`／`v0.2.1` 标签隐私清洗（使用 `git-filter-repo` 替换历史中的团队 ID、本机 Harness 路径与示例钥匙串配置名，并清理本地旧标签引用、`refs/codex/` 隐藏引用及不可达对象）；上游祖先提交与原仓库结构保持不变。
 - 2026-11-28 20:00：工作树隐私脱敏与外部化签名配置：移除 `AGENTS.md`、`DESIGN.md`、`RELEASE-STEPS.md` 及 `scripts/{setup-signing,package,make-dmg,notarize,package-lint}.sh` 中的硬编码 Apple Developer 团队 ID、本机 Harness 路径与示例钥匙串配置名；签名／打包／公证／验收脚本统一要求通过 `REMOKEY_TEAM_ID` 传入 10 位团队 ID，同时保持 `--unsigned` CI 预览链路零环境变量运行。
 - 2026-11-28 15:47：设置窗口样式统一：`DESIGN.md` §6.3 与 `TESTPLAN.md` 同步为 `860×560`；新增自适应语义 `Theme` 令牌，统一 `.themeCard()`、`SheetHeader` 与 `SheetCloseButton`；侧栏固定 `240 pt`，支持 `⌘1`–`⌘5`、方向键、VoiceOver 选中态及左上角 `sidebar.left` 按钮；移除 `MappingPage` 装饰彩虹色与并排临界跳变，统一页面状态语义色，`ProfilePage` 详情弹窗改为弹性尺寸。
 - 2026-10-25 15:01：收敛重复构建、安装与发布流水，移除签名身份及本机记录，保留每项修复的安装／分发状态与真机缺口；本次仅修改路线图。
 - 2026-09-27 19:52：0.2.1 分别编译 arm64／x86_64 并合并 Universal，增加逐架构门禁；正式包验收及公开发布完成，保留 0.2.0。
-- 2026-09-27 15:59：0.2.0 正式打包修复已推送，公开 Release 标签为 `e78d309`；Developer ID 签名、公证 ZIP／DMG 已发布，旧上游归档标签仅本地保留。
+- 2026-09-27 15:59：0.2.0 正式打包修复已推送（对应 `v0.2.0` 标签），旧上游归档标签仅本地保留。
 - 2026-09-27 14:34：完成正式签名、公证及 DMG 签名修复，增加签名、团队、时间戳、票据和 Gatekeeper 门禁；开发与正式分发身份严格分离，不回退自签名或 ad-hoc。
 - 2026-09-26 10:01：更新适配清单和语音接入边界；全局语音预设支持网易叭哥说、Typeless、豆包，场景可覆盖或继承全局，兼容旧配置。修复顶层辅助 App 筛选、本地化名称及内置预设名称兜底。
 - 2026-09-25 11:56：实现具体健康原因、导入替换预览与失败重试、后续成功保存使旧撤销失效、电平约 20 Hz 节流及相同提示去重。

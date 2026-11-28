@@ -204,6 +204,64 @@ PY
     else
         fail "App 二进制与包体隐私审计存在命中"
     fi
+
+    if [ -f "$APP/Contents/Resources/LICENSE" ] \
+        && grep -q "MiRemote contributors" "$APP/Contents/Resources/LICENSE" \
+        && grep -q "MIT License" "$APP/Contents/Resources/LICENSE"; then
+        pass "App 内附完整 MIT LICENSE（含上游声明）"
+    else
+        fail "App 缺少完整 LICENSE 或上游 MIT 版权声明"
+    fi
+
+    if python3 - "$ZIP" <<'PY'
+import struct, sys, zipfile
+from pathlib import Path
+
+zp = Path(sys.argv[1])
+raw = zp.read_bytes()
+if b"com.apple.provenance" in raw:
+    print("found com.apple.provenance bytes in zip", file=sys.stderr)
+    sys.exit(1)
+
+with zipfile.ZipFile(zp, "r") as zf:
+    infos = zf.infolist()
+    if not infos:
+        sys.exit(1)
+    has_exec = False
+    for zi in infos:
+        name = zi.filename
+        if "__MACOSX" in name or "/._" in name or name.startswith("._"):
+            print("found AppleDouble entry:", name, file=sys.stderr)
+            sys.exit(1)
+        if zi.extra:
+            print("unexpected extra metadata in central dir:", name, file=sys.stderr)
+            sys.exit(1)
+        # Inspect local file header extra length and raw header at zi.header_offset
+        off = zi.header_offset
+        if raw[off:off+4] != b"PK\x03\x04":
+            print("bad local header:", name, file=sys.stderr)
+            sys.exit(1)
+        fn_len, ex_len = struct.unpack_from("<HH", raw, off + 26)
+        if ex_len:
+            ex = raw[off + 30 + fn_len : off + 30 + fn_len + ex_len]
+            pos = 0
+            while pos + 4 <= len(ex):
+                tag, ln = struct.unpack_from("<HH", ex, pos)
+                if tag in (0x7875, 0x5855, 0x5455, 0x000D):
+                    print(f"forbidden uid/timestamp extra tag {hex(tag)} in {name}", file=sys.stderr)
+                    sys.exit(1)
+                pos += 4 + ln
+        if name.endswith("Contents/MacOS/miremote") and ((zi.external_attr >> 16) & 0o100):
+            has_exec = True
+    if not has_exec:
+        print("missing executable bit on miremote inside zip", file=sys.stderr)
+        sys.exit(1)
+PY
+    then
+        pass "ZIP 归档无 AppleDouble／UID／provenance 残留"
+    else
+        fail "ZIP 归档存在 AppleDouble、UID 或 provenance 残留"
+    fi
 fi
 
 ROUNDTRIP="$(mktemp -d)"
@@ -224,12 +282,13 @@ if [ "$MODE" = "distribution" ]; then
     fi
 else
     ZIP_DETAILS="$(codesign -d --verbose=4 "$ROUNDTRIP/RemoKey.app" 2>&1 || true)"
-    if codesign --verify --deep --strict "$ROUNDTRIP/RemoKey.app" 2>/dev/null \
+    if [ -x "$ROUNDTRIP/RemoKey.app/Contents/MacOS/miremote" ] \
+        && codesign --verify --deep --strict "$ROUNDTRIP/RemoKey.app" 2>/dev/null \
         && echo "$ZIP_DETAILS" | grep -q '^Signature=adhoc$' \
         && echo "$ZIP_DETAILS" | grep -q '^TeamIdentifier=not set$'; then
-        pass "ZIP 往返后 ad-hoc 匿名签名有效"
+        pass "ZIP 往返后 ad-hoc 匿名签名与可执行权限有效"
     else
-        fail "ZIP 往返后匿名签名无效"
+        fail "ZIP 往返后匿名签名或权限无效"
     fi
 fi
 
@@ -243,6 +302,8 @@ MOUNT_PATH="$(echo "$ATTACH_INFO" | grep -o '/Volumes/.*' | head -1)"
 if [ -n "$MOUNT_PATH" ] && [ -d "$MOUNT_PATH" ]; then
     pass "DMG 可挂载"
     [ -d "$MOUNT_PATH/RemoKey.app" ] && pass "卷内含 RemoKey.app" || fail "卷内缺少 RemoKey.app"
+    [ -x "$MOUNT_PATH/RemoKey.app/Contents/MacOS/miremote" ] \
+        && pass "卷内 App 二进制保持可执行权限" || fail "卷内 App 缺少可执行权限"
     [ "$(readlink "$MOUNT_PATH/Applications" 2>/dev/null)" = "/Applications" ] \
         && pass "卷内含 Applications 软链" || fail "卷内缺少 Applications 软链"
     if [ "$MODE" = "distribution" ]; then
@@ -253,6 +314,13 @@ if [ -n "$MOUNT_PATH" ] && [ -d "$MOUNT_PATH" ]; then
             fail "卷内 App 签名或公证票据无效"
         fi
     else
+        [ -f "$MOUNT_PATH/LICENSE.txt" ] \
+            && pass "卷内含 LICENSE.txt" || fail "卷内缺少 LICENSE.txt"
+        if ! xattr -lr "$MOUNT_PATH" 2>/dev/null | grep -E -q 'com\.apple\.provenance|com\.apple\.FinderInfo'; then
+            pass "DMG 卷内无 com.apple.provenance / FinderInfo 扩展属性"
+        else
+            fail "DMG 卷内仍含 com.apple.provenance 或 FinderInfo 扩展属性"
+        fi
         DMG_APP_DETAILS="$(codesign -d --verbose=4 "$MOUNT_PATH/RemoKey.app" 2>&1 || true)"
         if codesign --verify --deep --strict "$MOUNT_PATH/RemoKey.app" 2>/dev/null \
             && echo "$DMG_APP_DETAILS" | grep -q '^Signature=adhoc$' \

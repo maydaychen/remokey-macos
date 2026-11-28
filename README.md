@@ -16,9 +16,7 @@
 
 **中文** · [English](README.en.md)
 
-<img src="docs/assets/readme/xiaomi-remote-2-pro-official.webp" alt="小米蓝牙遥控器 2 Pro 官方产品图" width="920">
-
-<sub>硬件产品图 © 小米，仅用于说明适配设备；来源：<a href="https://www.mi.com/xiaomi-bluetooth-remote-2-pro">小米官网</a>。</sub>
+<sub>适配硬件：<a href="https://www.mi.com/xiaomi-bluetooth-remote-2-pro">小米蓝牙遥控器 2 Pro（小米官方产品页）</a></sub>
 
 </div>
 

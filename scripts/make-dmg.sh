@@ -65,9 +65,17 @@ echo "-- 版本: $SHORT_VERSION"
 echo "-- 目标: $DMG"
 
 STAGE="$(mktemp -d)"
-trap 'rm -rf "$STAGE"' EXIT
+HYBRID_DIR="$(mktemp -d)"
+HYBRID_MNT=""
+cleanup_dmg() {
+    [ -z "$HYBRID_MNT" ] || hdiutil detach "$HYBRID_MNT" >/dev/null 2>&1 || true
+    rm -rf "$STAGE" "$HYBRID_DIR"
+}
+trap cleanup_dmg EXIT
 
 ditto --norsrc --noextattr "$APP" "$STAGE/RemoKey.app"
+[ -f "LICENSE" ] || { echo "❌ 缺少根目录 LICENSE 文件。" >&2; exit 1; }
+ditto --norsrc --noextattr LICENSE "$STAGE/LICENSE.txt"
 ln -s /Applications "$STAGE/Applications"
 
 if [ "$MODE" = "anonymous" ]; then
@@ -107,18 +115,36 @@ TXT
 fi
 
 rm -f "$DMG"
-hdiutil create \
-    -volname "$VOL_NAME" \
-    -srcfolder "$STAGE" \
-    -fs HFS+ \
-    -format UDZO \
-    -ov \
-    "$DMG" >/dev/null
-
 if [ "$MODE" = "distribution" ]; then
+    hdiutil create \
+        -volname "$VOL_NAME" \
+        -srcfolder "$STAGE" \
+        -fs HFS+ \
+        -format UDZO \
+        -ov \
+        "$DMG" >/dev/null
     SIGNING_IDENTITY="$(echo "$SIGNATURE_DETAILS" | sed -n 's/^Authority=Developer ID Application:/Developer ID Application:/p' | head -1)"
     codesign --force --timestamp --sign "$SIGNING_IDENTITY" "$DMG"
     codesign --verify --strict --verbose=2 "$DMG"
+else
+    hdiutil makehybrid \
+        -hfs \
+        -hfs-volume-name "$VOL_NAME" \
+        -o "$HYBRID_DIR/RemoKey-hybrid" \
+        "$STAGE" >/dev/null
+    hdiutil convert \
+        "$HYBRID_DIR/RemoKey-hybrid.dmg" \
+        -format UDRW \
+        -o "$HYBRID_DIR/RemoKey-rw.dmg" >/dev/null
+    HYBRID_ATTACH="$(hdiutil attach "$HYBRID_DIR/RemoKey-rw.dmg" -nobrowse)"
+    HYBRID_MNT="$(echo "$HYBRID_ATTACH" | grep -o '/Volumes/.*' | head -1)"
+    find "$HYBRID_MNT" ! -type l -exec xattr -d com.apple.FinderInfo {} + 2>/dev/null || true
+    hdiutil detach "$HYBRID_MNT" >/dev/null
+    HYBRID_MNT=""
+    hdiutil convert \
+        "$HYBRID_DIR/RemoKey-rw.dmg" \
+        -format UDZO \
+        -o "$DMG" >/dev/null
 fi
 
 echo "✅ 完成: $DMG"

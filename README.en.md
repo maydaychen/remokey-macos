@@ -140,9 +140,13 @@ CoreBluetooth without the system taking it over. See [DESIGN.md](DESIGN.md) (Chi
 ./build.sh
 .build/miremote --self-test      # the built-in self-test should be all green
 
-# 2. Build an Apple Development-signed local package
-./scripts/setup-signing.sh       # verify the team's Apple Development identity
-./scripts/package.sh             # output name includes -development
+# 2. Build an anonymous open-source package (or Apple Development package with REMOKEY_TEAM_ID)
+./scripts/package.sh --anonymous
+./scripts/make-dmg.sh --anonymous
+
+# Optional: Apple Development local build (requires your own Team ID)
+REMOKEY_TEAM_ID="<YOUR_TEAM_ID>" ./scripts/setup-signing.sh
+REMOKEY_TEAM_ID="<YOUR_TEAM_ID>" ./scripts/package.sh   # output name includes -development
 
 # 3. First launch: the wizard walks you through Bluetooth / Input Monitoring / Accessibility
 ```
@@ -267,8 +271,8 @@ Full milestones and design trade-offs are in [DESIGN.md §9](DESIGN.md) and
 
 ## Acknowledgments
 
-- [open-voice-bridge](https://github.com/) — open-source reference for the ATVV protocol and IMA
-  ADPCM decoding.
+- [godarrenw/mi_remote_control](https://github.com/godarrenw/mi_remote_control) — original upstream `MiRemote` project (`MiRemote contributors`) upon which `RemoKey` is built.
+- ATVV protocol & IMA ADPCM decoding concepts inspired by open-source Android TV voice remote references.
 - [BlackHole](https://existential.audio/blackhole/) — free open-source virtual audio device (GPLv3).
 
 ## License

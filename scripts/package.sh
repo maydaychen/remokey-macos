@@ -93,6 +93,8 @@ ditto --norsrc --noextattr Resources/zh-Hans.lproj "$APP/Contents/Resources/zh-H
 if [ -f "Resources/default-config.json" ]; then
     ditto --norsrc --noextattr Resources/default-config.json "$APP/Contents/Resources/default-config.json"
 fi
+[ -f "LICENSE" ] || { echo "❌ 缺少根目录 LICENSE 文件。" >&2; exit 1; }
+ditto --norsrc --noextattr LICENSE "$APP/Contents/Resources/LICENSE"
 
 find "$APP" -name '._*' -delete 2>/dev/null || true
 xattr -cr "$APP" 2>/dev/null || true
@@ -155,7 +157,46 @@ SUFFIX="-development"
 [ "$MODE" = "unsigned" ] && SUFFIX="-unsigned"
 ZIP="$DIST/RemoKey-$SHORT_VERSION$SUFFIX.zip"
 rm -f "$ZIP"
-ditto -c -k --keepParent "$APP" "$ZIP"
+if [ "$MODE" = "anonymous" ] || [ "$MODE" = "unsigned" ]; then
+    python3 - "$APP" "$ZIP" <<'PY'
+import os, stat, sys, zipfile
+from pathlib import Path
+
+app = Path(sys.argv[1]).resolve(strict=True)
+zip_path = Path(sys.argv[2])
+dist_root = app.parent
+fixed_time = (2026, 1, 1, 0, 0, 0)
+
+def make_info(arcname, mode):
+    zi = zipfile.ZipInfo(arcname, date_time=fixed_time)
+    zi.create_system = 3
+    zi.external_attr = (mode & 0xFFFF) << 16
+    return zi
+
+with zipfile.ZipFile(zip_path, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+    entries = sorted(
+        [app] + [Path(dp) / name for dp, dirs, files in os.walk(app, followlinks=False) for name in sorted(dirs + files)],
+        key=lambda p: p.relative_to(dist_root).as_posix(),
+    )
+    for p in entries:
+        rel = p.relative_to(dist_root).as_posix()
+        st = os.lstat(p)
+        if stat.S_ISLNK(st.st_mode):
+            zi = make_info(rel, stat.S_IFLNK | 0o777)
+            zi.compress_type = zipfile.ZIP_STORED
+            zf.writestr(zi, os.readlink(p).encode("utf-8"))
+        elif stat.S_ISDIR(st.st_mode):
+            zi = make_info(rel.rstrip("/") + "/", stat.S_IFDIR | 0o755)
+            zi.compress_type = zipfile.ZIP_STORED
+            zf.writestr(zi, b"")
+        else:
+            perm = 0o755 if (st.st_mode & 0o111) else 0o644
+            zi = make_info(rel, stat.S_IFREG | perm)
+            zf.writestr(zi, p.read_bytes())
+PY
+else
+    ditto -c -k --keepParent "$APP" "$ZIP"
+fi
 
 echo "✅ 完成: $APP"
 echo "✅ 压缩包: $ZIP"
