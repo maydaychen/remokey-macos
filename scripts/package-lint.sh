@@ -316,10 +316,10 @@ if [ -n "$MOUNT_PATH" ] && [ -d "$MOUNT_PATH" ]; then
     else
         [ -f "$MOUNT_PATH/LICENSE.txt" ] \
             && pass "卷内含 LICENSE.txt" || fail "卷内缺少 LICENSE.txt"
-        if ! xattr -lr "$MOUNT_PATH" 2>/dev/null | grep -E -q 'com\.apple\.provenance|com\.apple\.FinderInfo'; then
-            pass "DMG 卷内无 com.apple.provenance / FinderInfo 扩展属性"
+        if [ -z "$(xattr -slr "$MOUNT_PATH" 2>/dev/null || true)" ]; then
+            pass "DMG 卷内无任何扩展属性（含软链接自身）"
         else
-            fail "DMG 卷内仍含 com.apple.provenance 或 FinderInfo 扩展属性"
+            fail "DMG 卷内仍含扩展属性（xattr -slr 非空）"
         fi
         DMG_APP_DETAILS="$(codesign -d --verbose=4 "$MOUNT_PATH/RemoKey.app" 2>&1 || true)"
         if codesign --verify --deep --strict "$MOUNT_PATH/RemoKey.app" 2>/dev/null \

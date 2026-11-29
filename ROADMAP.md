@@ -2,7 +2,7 @@
 
 ## 当前阶段
 
-- 版本记录为 0.2.1（build 1），核心按键映射、ATVV 与 macOS GUI 已实现。2026-09-27 的历史验收记录确认 0.2.0 arm64 及 0.2.1 Universal 构建功能实现，后续已统一替换为匿名非正式签名开源构建，对应标签为 `v0.2.0` 与 `v0.2.1`。
+- 版本记录为 0.2.2（build 1），核心按键映射、ATVV 与 macOS GUI 已实现；统一采用匿名非正式签名 Universal 开源构建发布（`v0.2.2`）。
 - BlackHole 2ch 0.7.1 与网易叭哥说的真实遥控器语音链路已有验收；其他按键、第三方工具和目标控制场景仍须单独验证。14 个 App 预设与 5 类通用 AI CLI 工作流不等于全部实际适配通过，superwhisper 未列为已验证。
 - 已接入 Harness 手动验证，未安装 Git Hooks；后续修复的本地构建、安装、正式分发和真机验收状态如下分别保留。
 
@@ -22,6 +22,7 @@
 
 ## 最近完成
 
+- 2026-11-29 08:26：升级版本至 `0.2.2`（build `1`），`make-dmg.sh` 改用 `xattr -s -d` 清除含 `/Applications` 软链接自身在内的全部 `com.apple.FinderInfo`，`package-lint.sh --anonymous` 收紧为 `xattr -slr` 严苛零扩展属性校验；校准 `CHANGELOG.md` 版本条目与上下游链接，准备新建干净公开仓库并仅发布 `v0.2.2`。
 - 2026-11-29 00:40：公开就绪专项修复（方案 A）：清洗 `v0.2.0`／`v0.2.1` 及 `main` 历史中残留的 Apple 公证提交编号；转换 HEAD 全部 43 张含 `mmod` 截图为标准 sRGB；恢复上游 `MiRemote contributors` MIT 版权声明并随包附带 `LICENSE`；移除无再分发许可的小米官方产品图；将安全通报／行为准则／模板链接迁至本仓库并补齐 `CHANGELOG.md`、`README.en.md`、`CLAUDE.md`；升级 `--anonymous` 打包与验收链路消除 ZIP AppleDouble／本地 UID 与 DMG `com.apple.provenance` 扩展属性。
 - 2026-11-29 00:01：公开 Release 切换匿名非正式签名规范并替换历史分发包：`AGENTS.md`、`DESIGN.md`、`RELEASE-STEPS.md`、`README.md` 与 `README.en.md` 将公开分发默认切换为 `--anonymous` 匿名开源构建；`scripts/{package,make-dmg,package-lint}.sh` 新增 `--anonymous` 模式（`RemoKey.app` 纯 ad-hoc 签名、`TeamIdentifier=not set`、无实名证书与 Hardened Runtime、外层 `.dmg` 不签名，并内建零路径／零调试段二进制审计）；从 `v0.2.0`（`arm64`）与 `v0.2.1`（Universal）源码重新构建匿名安装包，完成替换上传 `GitHub Releases`（附 `SHA256SUMS.txt` 与首次打开放行说明）。
 - 2026-11-28 21:26：完成 `main` 分支全量历史与 `v0.2.0`／`v0.2.1` 标签隐私清洗（使用 `git-filter-repo` 替换历史中的团队 ID、本机 Harness 路径与示例钥匙串配置名，并清理本地旧标签引用、`refs/codex/` 隐藏引用及不可达对象）；上游祖先提交与原仓库结构保持不变。
@@ -38,6 +39,7 @@
 
 ## 最近验证
 
+- 2026-11-29 08:26：隔离目录通过 `0.2.2 --anonymous` 全项 `package-lint.sh --anonymous`（含 `xattr -slr` 零扩展属性、ZIP 零 AppleDouble／UID／provenance、随包双署名 `LICENSE`、`codesign --verify --deep --strict`）；`bash -n scripts/*.sh`、109 个受跟踪文本文件隐私扫描（0 命中）、50 张 PNG 无 `mmod`（0 命中）、Universal 构建（`./build.sh`）、`--self-test` 与 Harness task 门禁全部通过（未重跑真机硬件或 Intel 实机验收）。
 - 2026-11-29 00:01：`v0.2.0`（`arm64`）与 `v0.2.1`（Universal）匿名重建各自通过 `--self-test`、`check_binary_privacy.py`、`privacy_scan.py`（`.app`、ZIP 往返、DMG 挂载及 `README.txt`）、ad-hoc／未签名 DMG 签名断言，以及 GitHub 远端资产 digest 核对；当前工作树在隔离目录通过 `--anonymous` 端到端打包与 17 项 `package-lint.sh --anonymous` 验收，`bash -n scripts/*.sh`、109 个受跟踪文本文件隐私扫描、`./build.sh`、`--self-test` 与 Harness task 门禁全部通过（未重跑真机硬件或 Intel 运行时验收）。
 - 2026-11-28 21:26：历史重写后执行全历史（`--all`）与全部标签零敏感词复检、109 个受跟踪文本文件隐私扫描、`bash -n scripts/*.sh`、Universal 构建（`./build.sh`）、`--self-test` 与 Harness task 门禁；正式签名公证包与真机硬件链路未重跑。
 - 2026-11-28 20:08：`bash -n scripts/*.sh`、6 项 `REMOKEY_TEAM_ID` 缺省/非法快速失败回归、隔离目录 `--unsigned` ZIP／DMG 打包、109 个受跟踪文本文件隐私扫描（0 命中）、Universal 构建（`./build.sh`）、`--self-test` 与 Harness task 门禁全部通过；未重跑正式签名公证或真机硬件链路。

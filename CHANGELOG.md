@@ -34,6 +34,18 @@
 - **profile 切换提示条**：切到对基础态键义有专属改写的 App 时（如飞书 OK=⌘Return），
   屏底提示条闪现 2.5 秒告知当前键义，随后自动收起；无专属改写的 App 不打扰。
 
+## [0.2.2] — 2026-11-29
+
+### 新增
+
+- **全新公开仓库首版匿名开源分发（Universal `arm64` + `x86_64`）**：基于清理后的完整提交历史以全新干净仓库发布，统一支持 Apple Silicon 与 Intel Mac（macOS 14+；Intel 真机蓝牙、语音与权限仍需独立实机验收）。
+- **设置窗口视觉与导航统一**：窗口规格对齐 `860×560`，引入自适应语义 `Theme` 令牌与 `240 pt` 固定侧栏，支持 `⌘1`–`⌘5`、方向键、VoiceOver 选中态与统一弹窗关闭交互。
+- **匿名零元数据打包与合规闭环**：`RemoKey.app` 采用纯本地 ad-hoc 签名（`TeamIdentifier=not set`、外层 `.dmg` 不签名），打包链路自动消除 AppleDouble／本地 UID／`com.apple.provenance`／`com.apple.FinderInfo`（含软链接自身），随包与镜像附带并列 `MiRemote contributors` 与 `RemoKey contributors` 的完整 MIT `LICENSE` 及 `SHA256SUMS.txt`。
+
+### 变更与修复
+
+- 收口 Secure Input 保护表与唤醒恢复边界、语音三模式与损坏配置备份保护，以及隐私脱敏／合规链接迁移。
+
 ## [0.2.1] — 2026-09-27
 
 ### 新增
@@ -100,7 +112,7 @@
 - 语音输入需另装 BlackHole 2ch 与豆包输入法。
 - Secure Input（密码输入）期间方向键可能以中转键泄漏进前台，v1 接受此限制。
 
-[未发布]: https://github.com/maydaychen/remokey-macos/compare/v0.2.1...main
-[0.2.1]: https://github.com/maydaychen/remokey-macos/releases/tag/v0.2.1
-[0.2.0]: https://github.com/maydaychen/remokey-macos/releases/tag/v0.2.0
+[未发布]: https://github.com/maydaychen/remokey-macos/compare/v0.2.2...main
+[0.2.2]: https://github.com/maydaychen/remokey-macos/releases/tag/v0.2.2
+[0.2.0]: https://github.com/godarrenw/mi_remote_control/releases/tag/v0.2.0
 [0.1.0]: https://github.com/godarrenw/mi_remote_control/releases/tag/v0.1.0

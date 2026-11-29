@@ -138,7 +138,7 @@ else
         -o "$HYBRID_DIR/RemoKey-rw.dmg" >/dev/null
     HYBRID_ATTACH="$(hdiutil attach "$HYBRID_DIR/RemoKey-rw.dmg" -nobrowse)"
     HYBRID_MNT="$(echo "$HYBRID_ATTACH" | grep -o '/Volumes/.*' | head -1)"
-    find "$HYBRID_MNT" ! -type l -exec xattr -d com.apple.FinderInfo {} + 2>/dev/null || true
+    find "$HYBRID_MNT" -exec xattr -s -d com.apple.FinderInfo {} + 2>/dev/null || true
     hdiutil detach "$HYBRID_MNT" >/dev/null
     HYBRID_MNT=""
     hdiutil convert \
